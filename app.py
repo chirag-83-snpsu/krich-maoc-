@@ -1,11 +1,11 @@
-"""LangGraph® Multi-Agent Automated Hub — Minimalist Editorial Workbench.
+"""LangGraph® Multi-Agent Automated Hub — Interactive 3D Tubes Hero + Editorial Workbench.
 
-Implements the 'Editorial Cinematic' design system (Instrument Serif + Inter,
-deep navy-and-white palette, full-bleed serene art hero video, staggered
-fade-rise entrance animations, and solid black pill actions) over a cohesive
-multi-agent workbench featuring:
-  - Balanced 6-column team rail (zero ragged wrapping)
-  - Human-readable live architectural stepper (no raw snake_case tokens)
+Combines the interactive 3D neon Tubes cursor background (`threejs-components`)
+in a dark obsidian hero with a crisp Minimalist Editorial multi-agent workbench:
+  - Interactive 3D WebGL Tubes cursor canvas (click anywhere to randomize colors)
+  - Smooth CSS aurora fallback when WebGL or CDN is unavailable offline
+  - Adaptive navbar (crisp white over dark hero -> frosted light on scroll)
+  - Balanced 6-column team rail & human-readable architectural stepper
   - Side-by-side Workbench (Composer + Activity Timeline | Response + HITL)
   - Real-time SSE streaming & Approve / Edit / Reject / Reply / Skip gates
   - Rich readable Free Search, Live Evaluations KPIs, and Cross-Agent Memory cards
@@ -111,35 +111,47 @@ INDEX_HTML = r"""<!doctype html>
     .delay-200 { animation-delay: 0.2s; }
     .delay-400 { animation-delay: 0.4s; }
 
-    /* 3-Column Navigation Bar */
+    /* Adaptive 3-Column Navigation Bar (white on dark hero -> navy on scroll) */
     .nav-shell {
       position: fixed; top: 0; left: 0; right: 0; z-index: 50;
-      transition: background-color 0.28s ease, border-color 0.28s ease, backdrop-filter 0.28s ease;
+      transition: background-color 0.3s ease, border-color 0.3s ease, backdrop-filter 0.3s ease;
     }
     .nav-shell.scrolled {
-      background: rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.92);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid rgba(15, 23, 42, 0.08);
     }
     .nav-inner {
-      max-width: 1280px; margin: 0 auto; padding: 24px 32px;
+      max-width: 1280px; margin: 0 auto; padding: 22px 32px;
       display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
     }
     .brand {
       font-family: 'Instrument Serif', serif; font-size: 30px; font-weight: 400;
-      line-height: 1; color: var(--navy); text-decoration: none; letter-spacing: -0.5px;
-      justify-self: start;
+      line-height: 1; color: var(--white); text-decoration: none; letter-spacing: -0.5px;
+      justify-self: start; transition: color 0.3s ease;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
     }
+    .nav-shell.scrolled .brand { color: var(--navy); text-shadow: none; }
     .brand sup { font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 500; margin-left: 1px; }
     .nav-links { display: flex; align-items: center; gap: 40px; list-style: none; margin: 0; padding: 0; }
     .nav-links a {
-      font-size: 14px; font-weight: 500; color: var(--navy); text-decoration: none;
+      font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, 0.92); text-decoration: none;
       padding-bottom: 3px; border-bottom: 1.5px solid transparent;
-      transition: border-color 0.2s ease, opacity 0.2s ease;
+      transition: border-color 0.2s ease, color 0.3s ease;
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
     }
-    .nav-links a:hover, .nav-links a:focus-visible { border-bottom-color: var(--navy); opacity: 1; }
+    .nav-links a:hover, .nav-links a:focus-visible { border-bottom-color: var(--white); color: var(--white); }
+    .nav-shell.scrolled .nav-links a { color: var(--navy); text-shadow: none; }
+    .nav-shell.scrolled .nav-links a:hover, .nav-shell.scrolled .nav-links a:focus-visible { border-bottom-color: var(--navy); }
     .nav-cta-wrap { justify-self: end; }
+    .nav-cta {
+      background: var(--white); color: var(--black);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+    }
+    .nav-shell.scrolled .nav-cta {
+      background: var(--black); color: var(--white); box-shadow: none;
+    }
 
     /* Pill Action Buttons */
     .pill-btn {
@@ -159,31 +171,62 @@ INDEX_HTML = r"""<!doctype html>
     .pill-btn-outline:hover:not(:disabled) { background: var(--paper); border-color: var(--navy); }
     .pill-btn-danger { background: var(--err-bg); color: var(--err); border: 1px solid var(--err-border); }
 
-    /* Hero */
+    /* Interactive 3D Neon Tubes Hero */
+    @keyframes tubes-aurora {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
     .hero {
       position: relative; min-height: 100vh; width: 100%;
       display: flex; align-items: center; justify-content: center;
-      overflow: hidden; background-color: var(--bg-fallback);
+      overflow: hidden; background-color: #03050a; cursor: crosshair;
+      background-image:
+        radial-gradient(ellipse 55% 48% at 22% 38%, rgba(249, 103, 251, 0.28), transparent 70%),
+        radial-gradient(ellipse 52% 46% at 78% 62%, rgba(83, 188, 40, 0.22), transparent 70%),
+        radial-gradient(ellipse 50% 45% at 52% 50%, rgba(105, 88, 213, 0.28), transparent 72%);
+      background-size: 160% 160%;
+      animation: tubes-aurora 14s ease-in-out infinite;
     }
-    .hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
-    .hero-overlay {
-      position: absolute; inset: 0; z-index: 1;
+    .tubes-canvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      display: block; z-index: 0; touch-action: none;
+    }
+    .hero-vignette {
+      position: absolute; inset: 0; z-index: 1; pointer-events: none;
       background:
-        radial-gradient(circle at 50% 48%, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.62) 48%, rgba(15,23,42,0.2) 100%),
-        linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.26) 56%, rgba(255,255,255,1) 100%);
+        radial-gradient(circle at 50% 48%, rgba(3, 5, 10, 0.22) 0%, rgba(3, 5, 10, 0.52) 68%, rgba(3, 5, 10, 0.85) 100%),
+        linear-gradient(180deg, rgba(3, 5, 10, 0.48) 0%, rgba(3, 5, 10, 0.08) 55%, rgba(3, 5, 10, 0.92) 94%, #ffffff 100%);
     }
     .hero-content {
       position: relative; z-index: 2; max-width: 1280px; width: 100%;
-      padding: 120px 32px 96px; text-align: center;
+      padding: 120px 32px 110px; text-align: center; pointer-events: none;
       display: flex; flex-direction: column; align-items: center;
     }
-    .hero-status { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 30px; }
+    .hero-interactive { pointer-events: auto; }
+    .hero-status { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 28px; }
     .status-pill {
       display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 9999px;
       font-size: 12px; font-weight: 500; background: var(--white);
       border: 1px solid var(--border); color: var(--navy); line-height: 1.2;
     }
-    .hero .status-pill { background: rgba(255,255,255,0.86); border-color: rgba(15,23,42,0.12); backdrop-filter: blur(8px); }
+    .hero .status-pill {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .hero .status-pill.ok {
+      background: rgba(21, 128, 61, 0.22);
+      border-color: rgba(131, 243, 110, 0.42);
+      color: #dcfce7;
+    }
+    .hero .status-pill.warn {
+      background: rgba(180, 83, 9, 0.24);
+      border-color: rgba(253, 230, 138, 0.42);
+      color: #fef3c7;
+    }
     .status-pill.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
     .status-pill.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
     .status-pill.info { background: var(--info-bg); border-color: var(--info-border); color: var(--info); }
@@ -192,18 +235,51 @@ INDEX_HTML = r"""<!doctype html>
     .dot.pulse { animation: pulse-dot 1.5s infinite; }
 
     .hero h1 {
-      font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 80px;
-      line-height: 0.95; letter-spacing: -2.46px; color: var(--navy);
-      margin: 0 0 28px; max-width: 1000px;
+      font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 84px;
+      line-height: 0.95; letter-spacing: -2.46px; color: var(--white);
+      margin: 0 0 24px; max-width: 1000px; user-select: none;
+      text-shadow: 0 0 28px rgba(0, 0, 0, 0.9), 0 4px 18px rgba(0, 0, 0, 0.65);
     }
     .hero h1 em {
-      font-style: normal; color: var(--black);
+      font-style: normal; color: #ffffff;
       text-decoration: underline; text-decoration-thickness: 1.5px;
-      text-underline-offset: 8px; text-decoration-color: rgba(15,23,42,0.28);
+      text-underline-offset: 10px; text-decoration-color: rgba(255, 255, 255, 0.45);
     }
     .hero p {
       font-size: 18px; font-weight: 400; line-height: 1.625;
-      color: #1e293b; max-width: 670px; margin: 0 auto; text-wrap: balance;
+      color: rgba(255, 255, 255, 0.84); max-width: 660px; margin: 0 auto; text-wrap: balance;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+    }
+    .hero-actions {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+      gap: 14px; margin-top: 40px; pointer-events: auto;
+    }
+    .pill-btn-light {
+      background: var(--white); color: var(--black); padding: 18px 46px; font-size: 16px;
+      box-shadow: 0 10px 36px rgba(0, 0, 0, 0.45);
+    }
+    .pill-btn-glass {
+      background: rgba(255, 255, 255, 0.1); color: var(--white);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 17px 26px; font-size: 14px;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    }
+    .pill-btn-glass:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: rgba(255, 255, 255, 0.45);
+    }
+    .swatches { display: inline-flex; align-items: center; gap: 4px; }
+    .swatch-dot {
+      width: 10px; height: 10px; border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.65); display: inline-block;
+    }
+    .hero-hint {
+      position: absolute; bottom: 52px; left: 50%; transform: translateX(-50%);
+      z-index: 2; pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      color: rgba(255, 255, 255, 0.62); font-size: 11px; font-weight: 500;
+      text-transform: uppercase; letter-spacing: 0.16em;
+      animation: pulse-dot 2.6s ease-in-out infinite;
     }
 
     /* Section Shell */
@@ -575,33 +651,46 @@ INDEX_HTML = r"""<!doctype html>
         <li><a href="#memory">Memory</a></li>
       </ul>
       <div class="nav-cta-wrap">
-        <a href="#studio" class="pill-btn pill-btn-sm">Launch Studio</a>
+        <a href="#studio" class="pill-btn pill-btn-sm nav-cta">Launch Studio</a>
       </div>
     </nav>
   </header>
 
-  <!-- Full-Bleed Editorial Cinematic Hero -->
-  <section class="hero">
-    <video
-      class="hero-video"
-      src="https://designerstephen.github.io/public-assets/videos/serene-art-hero.mp4"
-      autoplay muted loop playsinline aria-hidden="true"
-    ></video>
-    <div class="hero-overlay"></div>
+  <!-- Interactive 3D Neon Tubes Hero (TubesBackground) -->
+  <section class="hero" id="tubes-hero" title="Move cursor to steer 3D tubes. Click anywhere to randomize neon colors.">
+    <canvas id="tubes-canvas" class="tubes-canvas" aria-hidden="true"></canvas>
+    <div class="hero-vignette"></div>
     <div class="hero-content">
-      <div class="hero-status fade-rise delay-0" id="status-badges">
+      <div class="hero-status fade-rise delay-0 hero-interactive" id="status-badges">
         <span class="status-pill"><span class="dot pulse"></span> Initializing runtime…</span>
       </div>
       <h1 class="fade-rise delay-0">
         Orchestrate <em>autonomous</em> agent teams with clarity
       </h1>
       <p class="fade-rise delay-200">
-        Watch specialized AI teams plan, delegate, verify facts, recall memory, and pause
-        for human approval—streamed step by step over free AI models and zero-key search.
+        Move your cursor to steer the 3D neon tubes—click anywhere to shift the spectrum.
+        Below, watch specialized AI teams plan, delegate, verify facts, and pause for human approval live.
       </p>
-      <a href="#studio" class="pill-btn pill-btn-hero fade-rise delay-400">
-        Open the live studio
-      </a>
+      <div class="hero-actions fade-rise delay-400">
+        <a href="#studio" class="pill-btn pill-btn-light" onclick="event.stopPropagation()">
+          Open the live studio
+        </a>
+        <button type="button" class="pill-btn pill-btn-glass" id="shift-colors-btn" onclick="event.stopPropagation(); window.__randomizeTubes && window.__randomizeTubes()">
+          <span class="swatches" id="tube-swatches">
+            <span class="swatch-dot" style="background:#f967fb"></span>
+            <span class="swatch-dot" style="background:#53bc28"></span>
+            <span class="swatch-dot" style="background:#6958d5"></span>
+          </span>
+          <span>Shift Colors</span>
+        </button>
+      </div>
+    </div>
+    <div class="hero-hint">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/>
+        <path d="M13 13l6 6"/>
+      </svg>
+      <span>Click anywhere to randomize</span>
     </div>
   </section>
 
@@ -886,9 +975,14 @@ INDEX_HTML = r"""<!doctype html>
     const esc = (s) => String(s ?? '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-    window.addEventListener('scroll', () => {
-      document.getElementById('nav-shell').classList.toggle('scrolled', window.scrollY > 40);
-    }, { passive: true });
+    const syncNavScroll = () => {
+      const hero = document.getElementById('tubes-hero');
+      const threshold = hero ? Math.max(hero.offsetHeight - 90, 120) : 80;
+      document.getElementById('nav-shell').classList.toggle('scrolled', window.scrollY > threshold);
+    };
+    window.addEventListener('scroll', syncNavScroll, { passive: true });
+    window.addEventListener('resize', syncNavScroll, { passive: true });
+    syncNavScroll();
 
     document.addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -1378,6 +1472,82 @@ INDEX_HTML = r"""<!doctype html>
     loadStatus();
     loadLatestEvals();
     loadMemory();
+  </script>
+
+  <!-- Interactive 3D Tubes Cursor Background Module (threejs-components) -->
+  <script type="module">
+    const randomColors = (count) =>
+      Array.from({ length: count }, () =>
+        "#" + Math.floor(Math.random() * 16777215).toString(16).padStart(6, "0")
+      );
+
+    const updateSwatches = (colors) => {
+      const box = document.getElementById("tube-swatches");
+      if (!box) return;
+      box.innerHTML = colors
+        .map((c) => `<span class="swatch-dot" style="background:${c}"></span>`)
+        .join("");
+    };
+
+    const updateFallbackGlow = (colors) => {
+      const hero = document.getElementById("tubes-hero");
+      if (!hero) return;
+      const hexToRgba = (hex, a) => {
+        const n = parseInt(hex.slice(1), 16);
+        return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+      };
+      hero.style.backgroundImage = [
+        `radial-gradient(ellipse 55% 48% at 22% 38%, ${hexToRgba(colors[0], 0.32)}, transparent 70%)`,
+        `radial-gradient(ellipse 52% 46% at 78% 62%, ${hexToRgba(colors[1], 0.26)}, transparent 70%)`,
+        `radial-gradient(ellipse 50% 45% at 52% 50%, ${hexToRgba(colors[2], 0.3)}, transparent 72%)`,
+      ].join(", ");
+    };
+
+    let tubesApp = null;
+    const applyPalette = (tubeColors, lightColors) => {
+      updateSwatches(tubeColors);
+      updateFallbackGlow(tubeColors);
+      if (tubesApp?.tubes) {
+        tubesApp.tubes.setColors(tubeColors);
+        tubesApp.tubes.setLightsColors(lightColors);
+      }
+    };
+
+    window.__randomizeTubes = () => {
+      applyPalette(randomColors(3), randomColors(4));
+    };
+
+    const hero = document.getElementById("tubes-hero");
+    if (hero) {
+      hero.addEventListener("click", (ev) => {
+        if (ev.target.closest("a, button")) return;
+        window.__randomizeTubes();
+      });
+    }
+
+    const initTubes = async () => {
+      const canvas = document.getElementById("tubes-canvas");
+      if (!canvas) return;
+      try {
+        const mod = await import(
+          "https://cdn.jsdelivr.net/npm/threejs-components@0.0.19/build/cursors/tubes1.min.js"
+        );
+        const TubesCursor = mod.default;
+        tubesApp = TubesCursor(canvas, {
+          tubes: {
+            colors: ["#f967fb", "#53bc28", "#6958d5"],
+            lights: {
+              intensity: 200,
+              colors: ["#83f36e", "#fe8a2e", "#ff008a", "#60aed5"],
+            },
+          },
+        });
+      } catch (err) {
+        console.warn("TubesCursor CDN unavailable, using animated gradient fallback:", err);
+      }
+    };
+
+    initTubes();
   </script>
 </body>
 </html>
