@@ -35,6 +35,7 @@ jobs:
         run: |
           uv run python -m py_compile \
             app.py \
+            runtime.py \
             scripts/run_evals.py \
             utils/models.py \
             utils/free_search.py \
@@ -43,6 +44,7 @@ jobs:
             agents/email_agent/graph.py \
             agents/researcher/graph.py \
             agents/researcher/utils.py \
+            agents/researcher/prompts.py \
             agents/deep_agent/agent.py \
             agents/101/agent.py \
             agents/music_store/music_agent.py \
@@ -64,11 +66,16 @@ jobs:
           import app
           c = TestClient(app.app)
           assert c.get('/').status_code == 200
+          assert c.get('/api/health').status_code == 200
           s = c.get('/api/status')
           assert s.status_code == 200
           assert len(s.json()['graphs']) == 10
+          assert len(s.json()['workflows']) == 6
+          assert c.get('/api/workflows').status_code == 200
+          assert c.get('/api/threads').status_code == 200
+          assert c.get('/api/memory').status_code == 200
           assert c.get('/favicon.ico').status_code == 204
-          print('CI smoke test passed: 10 graphs registered')
+          print('CI smoke test passed: 10 graphs, 6 live workflows')
           "
 
       - name: Run offline evaluation wiring check

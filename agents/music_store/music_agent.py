@@ -27,12 +27,13 @@ class State(InputState):
 @tool
 def get_albums_by_artist(artist: str):
     """Get albums by an artist."""
+    safe_artist = str(artist).replace("'", "''")
     return db.run(
         f"""
         SELECT Album.Title, Artist.Name 
         FROM Album 
         JOIN Artist ON Album.ArtistId = Artist.ArtistId 
-        WHERE Artist.Name LIKE '%{artist}%';
+        WHERE Artist.Name LIKE '%{safe_artist}%';
         """,
         include_columns=True
     )
@@ -40,13 +41,14 @@ def get_albums_by_artist(artist: str):
 @tool
 def get_tracks_by_artist(artist: str):
     """Get songs by an artist (or similar artists)."""
+    safe_artist = str(artist).replace("'", "''")
     return db.run(
         f"""
         SELECT Track.Name as SongName, Artist.Name as ArtistName 
         FROM Album 
         LEFT JOIN Artist ON Album.ArtistId = Artist.ArtistId 
         LEFT JOIN Track ON Track.AlbumId = Album.AlbumId 
-        WHERE Artist.Name LIKE '%{artist}%';
+        WHERE Artist.Name LIKE '%{safe_artist}%';
         """,
         include_columns=True
     )
@@ -62,7 +64,8 @@ def get_songs_by_genre(genre: str):
     Returns:
         list[dict]: A list of songs that match the specified genre.
     """
-    genre_id_query = f"SELECT GenreId FROM Genre WHERE Name LIKE '%{genre}%'"
+    safe_genre = str(genre).replace("'", "''")
+    genre_id_query = f"SELECT GenreId FROM Genre WHERE Name LIKE '%{safe_genre}%'"
     genre_ids = db.run(genre_id_query)
     if not genre_ids:
         return f"No songs found for the genre: {genre}"
@@ -90,9 +93,10 @@ def get_songs_by_genre(genre: str):
 @tool
 def check_for_songs(song_title):
     """Check if a song exists by its name."""
+    safe_title = str(song_title).replace("'", "''")
     return db.run(
         f"""
-        SELECT * FROM Track WHERE Name LIKE '%{song_title}%';
+        SELECT * FROM Track WHERE Name LIKE '%{safe_title}%';
         """,
         include_columns=True
     )

@@ -173,3 +173,4 @@ cython_debug/
 
 vertexCred.json
 agents/email_agent/email_memory.json
+utils/.chinook_cache.sql

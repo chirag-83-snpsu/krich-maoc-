@@ -27,9 +27,10 @@ def get_invoices_by_customer_sorted_by_date(runtime: ToolRuntime) -> list[dict]:
     Returns:
         list[dict]: A list of invoices for the customer.
     """
-    # customer_id = state.get("customer_id", "Unknown user")
-    customer_id = runtime.state.get("customer_id", {})
-    return db.run(f"SELECT * FROM Invoice WHERE CustomerId = {customer_id} ORDER BY InvoiceDate DESC;")
+    customer_id = runtime.state.get("customer_id")
+    if not isinstance(customer_id, int) and not str(customer_id or "").isdigit():
+        return "Customer ID is not verified yet."
+    return db.run(f"SELECT * FROM Invoice WHERE CustomerId = {int(customer_id)} ORDER BY InvoiceDate DESC;")
 
 
 @tool 
@@ -42,12 +43,14 @@ def get_invoices_sorted_by_unit_price(runtime: ToolRuntime) -> list[dict]:
     Returns:
         list[dict]: A list of invoices sorted by unit price.
     """
-    customer_id = runtime.state.get("customer_id", {})
+    customer_id = runtime.state.get("customer_id")
+    if not isinstance(customer_id, int) and not str(customer_id or "").isdigit():
+        return "Customer ID is not verified yet."
     query = f"""
         SELECT Invoice.*, InvoiceLine.UnitPrice
         FROM Invoice
         JOIN InvoiceLine ON Invoice.InvoiceId = InvoiceLine.InvoiceId
-        WHERE Invoice.CustomerId = {customer_id}
+        WHERE Invoice.CustomerId = {int(customer_id)}
         ORDER BY InvoiceLine.UnitPrice DESC;
     """
     return db.run(query)
@@ -64,14 +67,15 @@ def get_employee_by_invoice_and_customer(runtime: ToolRuntime, invoice_id: int) 
     Returns:
         dict: Information about the employee associated with the invoice.
     """
-    # customer_id = state.get("customer_id", "Unknown user")
-    customer_id = runtime.state.get("customer_id", {})
+    customer_id = runtime.state.get("customer_id")
+    if not isinstance(customer_id, int) and not str(customer_id or "").isdigit():
+        return "Customer ID is not verified yet."
     query = f"""
         SELECT Employee.FirstName, Employee.Title, Employee.Email
         FROM Employee
         JOIN Customer ON Customer.SupportRepId = Employee.EmployeeId
         JOIN Invoice ON Invoice.CustomerId = Customer.CustomerId
-        WHERE Invoice.InvoiceId = ({invoice_id}) AND Invoice.CustomerId = ({customer_id});
+        WHERE Invoice.InvoiceId = ({int(invoice_id)}) AND Invoice.CustomerId = ({int(customer_id)});
     """
     
     employee_info = db.run(query, include_columns=True)

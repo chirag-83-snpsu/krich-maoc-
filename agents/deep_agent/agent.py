@@ -17,6 +17,7 @@ from datetime import datetime
 
 from deepagents import create_deep_agent
 from deepagents.backends import CompositeBackend, FilesystemBackend, StoreBackend
+from langchain_core.tools import tool
 
 from utils.free_search import free_web_search
 from utils.models import get_raw_model
@@ -25,6 +26,12 @@ AGENT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # --- Tools (Free DuckDuckGo/Wikipedia search, optional Tavily upgrade) ---
 tavily_search = free_web_search
+
+
+@tool(description="Strategic reflection tool for research planning.")
+def think_tool(reflection: str) -> str:
+    """Record a brief reflection on research findings and next steps."""
+    return f"Reflection recorded: {reflection}"
 
 # --- Research Subagent ---
 
@@ -54,7 +61,7 @@ research_subagent = {
     "name": "research-agent",
     "description": "Delegate research tasks. Give one topic at a time.",
     "system_prompt": RESEARCHER_INSTRUCTIONS,
-    "tools": [tavily_search],
+    "tools": [tavily_search, think_tool],
 }
 
 
@@ -70,20 +77,32 @@ composite_backend = CompositeBackend(
 )
 
 
-# --- Agent ---
+# --- Agent Factory & Default Instance ---
 
-agent = create_deep_agent(
-    model=get_raw_model(),
-    tools=[tavily_search],
-    system_prompt="You are an expert research assistant.",
-    memory=["./AGENTS.md"],
-    skills=["./skills/"],
-    subagents=[research_subagent],
-    backend=composite_backend,
-    interrupt_on={
-        "write_file": True,
-        "edit_file": True,
-    },
-)
+
+def build_deep_agent(checkpointer=None, store=None):
+    """Build the Deep Agent with optional checkpointer and long-term store."""
+    kwargs = {}
+    if checkpointer is not None:
+        kwargs["checkpointer"] = checkpointer
+    if store is not None:
+        kwargs["store"] = store
+    return create_deep_agent(
+        model=get_raw_model(),
+        tools=[tavily_search, think_tool],
+        system_prompt="You are an expert research assistant.",
+        memory=["./AGENTS.md"],
+        skills=["./skills/"],
+        subagents=[research_subagent],
+        backend=composite_backend,
+        interrupt_on={
+            "write_file": True,
+            "edit_file": True,
+        },
+        **kwargs,
+    )
+
+
+agent = build_deep_agent()
 
 # approve an action in studio by entering: {"decisions": [{"type": "approve"}]} in the interrupt input.

@@ -51,13 +51,14 @@ from agents.researcher.utils import (
 
 from dotenv import load_dotenv
 from utils.models import get_model as _shared_get_model
+from utils.utils import extract_text
 
 load_dotenv("../../.env")
 
 # ===== CONFIGURATION (Free-First via utils/models.py) =====
-MAX_RESEARCHER_ITERATIONS = 3  # Number of research supervisor iterations
-MAX_REACT_TOOL_CALLS = 10  # Max tool calls per researcher
-MAX_CONCURRENT_RESEARCH_UNITS = 5  # Max parallel research units
+MAX_RESEARCHER_ITERATIONS = 2  # Balanced for fast free-tier multi-agent runs
+MAX_REACT_TOOL_CALLS = 3  # Max tool calls per researcher
+MAX_CONCURRENT_RESEARCH_UNITS = 2  # Max parallel research units
 MAX_STRUCTURED_OUTPUT_RETRIES = 3  # Retry attempts for structured outputs
 MAX_OUTPUT_TOKENS = 4096  # Safe default across free tier models
 
@@ -371,7 +372,7 @@ async def researcher_tools(state: ResearcherState, config: RunnableConfig) -> Co
     # Create tool messages
     tool_outputs = [
         ToolMessage(
-            content=observation,
+            content=str(observation),
             name=tool_call["name"],
             tool_call_id=tool_call["id"]
         )
@@ -401,7 +402,7 @@ async def researcher_tools(state: ResearcherState, config: RunnableConfig) -> Co
 async def compress_research(state: ResearcherState, config: RunnableConfig):
     """Compress and synthesize research findings into a concise summary."""
 
-    researcher_messages = state.get("researcher_messages", [])
+    researcher_messages = list(state.get("researcher_messages", []))
 
     # Add compression instruction
     researcher_messages.append(HumanMessage(content=compress_research_simple_human_message))
@@ -415,12 +416,12 @@ async def compress_research(state: ResearcherState, config: RunnableConfig):
 
     # Extract raw notes
     raw_notes_content = "\n".join([
-        str(message.content)
+        extract_text(message.content)
         for message in filter_messages(researcher_messages, include_types=["tool", "ai"])
     ])
 
     return {
-        "compressed_research": str(response.content),
+        "compressed_research": extract_text(response.content),
         "raw_notes": [raw_notes_content]
     }
 
@@ -462,10 +463,11 @@ async def final_report_generation(state: AgentState, config: RunnableConfig):
 
             # Generate the final report
             final_report = await get_model().ainvoke([HumanMessage(content=final_report_prompt)])
+            report_text = extract_text(final_report.content)
 
             return {
-                "final_report": final_report.content,
-                "messages": [final_report],
+                "final_report": report_text,
+                "messages": [AIMessage(content=report_text)],
                 **cleared_state
             }
 

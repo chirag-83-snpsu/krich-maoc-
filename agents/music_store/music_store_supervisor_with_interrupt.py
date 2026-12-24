@@ -86,17 +86,21 @@ def verify_info(state: State):
     
         customer_id = ""
         # Attempt to find the customer ID
-        if (identifier):
+        if identifier:
             customer_id = get_customer_id_from_identifier(identifier)
-    
-        if customer_id != "":
+
+        if customer_id is not None and customer_id != "":
             intent_message = AIMessage(
-                content= f"Thank you for providing your information! I was able to verify your account with customer id {customer_id}."
+                content=f"Thank you for providing your information! I was able to verify your account with customer id {customer_id}."
+            )
+            # Gemini rejects requests ending with a model (AI) turn, so add a user turn before entering supervisor.
+            continue_message = HumanMessage(
+                content="My account is now verified. Please proceed with my request above."
             )
             return {
-                  "customer_id": customer_id,
-                  "messages" : [intent_message]
-                  }
+                "customer_id": customer_id,
+                "messages": [intent_message, continue_message],
+            }
         else:
           response = model.invoke([SystemMessage(content=system_instructions)]+state['messages'])
           return {"messages": [response]}

@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-24T13:00:25",
+  "timestamp": "2026-12-24T14:02:09",
   "mode": "live",
   "provider": {
     "provider": "gemini",
@@ -11,7 +11,7 @@
     "search_backend": "duckduckgo+wikipedia (free)"
   },
   "total_examples": 4,
-  "avg_score": 0.75,
+  "avg_score": 1.0,
   "results": [
     {
       "id": "email-1",
@@ -20,7 +20,7 @@
       "expected": "ignore",
       "actual": "ignore",
       "score": 1.0,
-      "latency_s": 2.0,
+      "latency_s": 1.16,
       "error": null
     },
     {
@@ -30,7 +30,7 @@
       "expected": "notify",
       "actual": "notify",
       "score": 1.0,
-      "latency_s": 4.42,
+      "latency_s": 4.64,
       "error": null
     },
     {
@@ -40,16 +40,16 @@
       "expected": "respond",
       "actual": "respond",
       "score": 1.0,
-      "latency_s": 12.91,
+      "latency_s": 22.07,
       "error": null
     },
     {
       "id": "rag-1",
       "suite": "corrective_rag",
       "mode": "live",
-      "score": 0.0,
+      "score": 1.0,
       "grounded": true,
-      "latency_s": 6.56,
+      "latency_s": 15.04,
       "error": null
     }
   ]

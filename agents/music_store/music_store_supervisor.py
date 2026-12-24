@@ -1,6 +1,7 @@
 from agents.music_store.invoice_agent import graph as invoice_agent
 from agents.music_store.music_agent import graph as music_agent
 from utils.models import model
+from utils.utils import extract_text
 
 from langchain.agents import create_agent
 from langchain.tools import tool, ToolRuntime
@@ -47,7 +48,7 @@ def call_invoice_information_subagent(runtime: ToolRuntime, query: str):
         "messages": [HumanMessage(content=query)],
         "customer_id": runtime.state.get("customer_id", {})
     })
-    subagent_response = result["messages"][-1].content
+    subagent_response = extract_text(result["messages"][-1].content)
     return subagent_response
 
 @tool(
@@ -62,7 +63,7 @@ def call_music_catalog_subagent(runtime: ToolRuntime, query: str):
         "messages": [HumanMessage(content=query)],
         "loaded_memory": runtime.state.get("loaded_memory", {})
     })
-    subagent_response = result["messages"][-1].content
+    subagent_response = extract_text(result["messages"][-1].content)
     return subagent_response
 
 supervisor = create_agent(
