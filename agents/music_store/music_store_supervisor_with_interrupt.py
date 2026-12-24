@@ -29,7 +29,6 @@ class UserInput(BaseModel):
     identifier: str = Field(description = "Identifier, which can be a customer ID, email, or phone number.")
 
 
-structured_llm = model.with_structured_output(schema=UserInput)
 structured_system_prompt = """You are a customer service representative responsible for extracting customer identifier.\n 
 Only extract the customer's account information from the message history. 
 If they haven't provided the information yet, return an empty string for the file"""
@@ -78,7 +77,8 @@ def verify_info(state: State):
 
         user_input = state["messages"][-1] 
     
-        # Parse for customer ID
+        # Parse for customer ID (lazy structured output binding)
+        structured_llm = model.with_structured_output(schema=UserInput)
         parsed_info = structured_llm.invoke([SystemMessage(content=structured_system_prompt)] + [user_input])
     
         # Extract details

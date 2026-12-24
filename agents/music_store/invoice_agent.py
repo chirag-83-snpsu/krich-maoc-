@@ -42,7 +42,7 @@ def get_invoices_sorted_by_unit_price(runtime: ToolRuntime) -> list[dict]:
     Returns:
         list[dict]: A list of invoices sorted by unit price.
     """
-    # customer_id = state.get("customer_id", "Unknown user")
+    customer_id = runtime.state.get("customer_id", {})
     query = f"""
         SELECT Invoice.*, InvoiceLine.UnitPrice
         FROM Invoice
@@ -50,7 +50,6 @@ def get_invoices_sorted_by_unit_price(runtime: ToolRuntime) -> list[dict]:
         WHERE Invoice.CustomerId = {customer_id}
         ORDER BY InvoiceLine.UnitPrice DESC;
     """
-    customer_id = runtime.state.get("customer_id", {})
     return db.run(query)
 
 

@@ -1,0 +1,131 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci:
+    name: CI — Compile, Smoke Test & Dry-Run Evals
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+
+      - name: Set up Python 3.13
+        run: uv python install 3.13
+
+      - name: Install dependencies
+        run: uv sync --frozen --no-dev
+
+      - name: Compile check all Python modules
+        run: |
+          uv run python -m py_compile \
+            app.py \
+            scripts/run_evals.py \
+            utils/models.py \
+            utils/free_search.py \
+            utils/utils.py \
+            agents/corrective_rag/graph.py \
+            agents/email_agent/graph.py \
+            agents/researcher/graph.py \
+            agents/researcher/utils.py \
+            agents/deep_agent/agent.py \
+            agents/101/agent.py \
+            agents/music_store/music_agent.py \
+            agents/music_store/invoice_agent.py \
+            agents/music_store/music_store_supervisor.py \
+            agents/music_store/music_store_supervisor_with_interrupt.py \
+            agents/music_store/memory_enabled_music_store_supervisor_with_interrupt.py \
+            mcp/email_tools.py
+
+      - name: Smoke-test web hub endpoints
+        env:
+          LLM_PROVIDER: ""
+          GEMINI_API_KEY: ""
+          OPENROUTER_API_KEY: ""
+          GROQ_API_KEY: ""
+        run: |
+          uv run python -c "
+          from starlette.testclient import TestClient
+          import app
+          c = TestClient(app.app)
+          assert c.get('/').status_code == 200
+          s = c.get('/api/status')
+          assert s.status_code == 200
+          assert len(s.json()['graphs']) == 10
+          assert c.get('/favicon.ico').status_code == 204
+          print('CI smoke test passed: 10 graphs registered')
+          "
+
+      - name: Run offline evaluation wiring check
+        env:
+          LLM_PROVIDER: ""
+          GEMINI_API_KEY: ""
+          OPENROUTER_API_KEY: ""
+          GROQ_API_KEY: ""
+        run: uv run python scripts/run_evals.py --dry-run
+
+  cd:
+    name: CD — Build Docker Image & Trigger Deploy
+    needs: ci
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trigger Render Deploy Hook (if configured)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "Triggering Render deployment..."
+            curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL"
+            echo "Render deploy hook triggered."
+          else
+            echo "RENDER_DEPLOY_HOOK_URL secret not set — skipping Render webhook (GHCR image published)."
+          fi

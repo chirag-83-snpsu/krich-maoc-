@@ -172,3 +172,4 @@ cython_debug/
 /resources_to_reference
 
 vertexCred.json
+agents/email_agent/email_memory.json

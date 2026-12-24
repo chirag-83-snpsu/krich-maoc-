@@ -1,94 +1,242 @@
+"""Centralized Free-First Model Initialization File.
+
+Automatically selects the best available LLM provider from `.env` or local
+services so the entire LangGraph 101 suite runs smoothly with FREE models
+out of the box.
+
+Detection priority (override anytime with LLM_PROVIDER env var):
+  1. Google Gemini Free Tier   (GEMINI_API_KEY or GOOGLE_API_KEY)
+  2. Groq Free Tier            (GROQ_API_KEY)
+  3. OpenRouter Free Tier      (OPENROUTER_API_KEY)
+  4. Ollama Local (Free/Offline) (OLLAMA_ENABLED=true or reachable localhost:11434)
+  5. OpenAI                    (OPENAI_API_KEY)
+  6. Anthropic                 (ANTHROPIC_API_KEY)
+
+If no API key is configured yet, imports still succeed cleanly and raising a
+helpful RuntimeError happens only when an LLM call is actually attempted.
 """
-Model Initialization File
 
-Configures the LLM model used throughout the workshop notebook.
+from __future__ import annotations
 
-Default: Anthropic (claude-haiku-4-5).
+import os
+from pathlib import Path
+from typing import Any
 
-To swap providers:
-  1. Comment out the Default Models section below.
-  2. Uncomment the section for your desired provider.
-  3. Follow the setup notes inline.
-
-Provider sections included (commented out by default):
-  - Azure OpenAI  (needs AZURE_OPENAI_API_KEY + AZURE_OPENAI_ENDPOINT)
-  - AWS Bedrock   (needs AWS credentials + AWS_MODEL_ARN)
-  - Google Vertex (needs GOOGLE_APPLICATION_CREDENTIALS)
-"""
-
+import requests
 from dotenv import load_dotenv
-load_dotenv(override=True)
 from langchain.chat_models import init_chat_model
+from langchain_openai import ChatOpenAI
+
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(dotenv_path=_PROJECT_ROOT / ".env", override=False)
 
 
-# ---- Default Models -------------------------------------------------------
-# model = init_chat_model("openai:gpt-4.1-mini")
-
-# Use Anthropic by default
-model = init_chat_model("anthropic:claude-haiku-4-5")
+def _is_set(name: str) -> bool:
+    val = os.getenv(name, "").strip()
+    return bool(val) and not val.startswith("<") and val.lower() != "none"
 
 
-# ---- Azure OpenAI ---------------------------------------------------------
-# from langchain_openai import AzureChatOpenAI
-# from azure.identity import InteractiveBrowserCredential
-
-# credential = InteractiveBrowserCredential()
-
-# def get_token():
-#     token = credential.get_token("https://cognitiveservices.azure.com/.default")
-#     return token.token
-
-# Make sure AZURE_OPENAI_API_KEY and AZURE_OPENAI_ENDPOINT are set.
-
-# Azure OpenAI: Using environment variables
-# model = AzureChatOpenAI(
-#     azure_deployment="gpt-4o",
-#     streaming=True,
-# )
-
-# Azure OpenAI: Using Azure AD
-# model = AzureChatOpenAI(
-#     api_version="2024-03-01-preview",
-#     azure_endpoint="https://deployment.openai.azure.com/",
-#     azure_deployment="gpt-4o",
-#     azure_ad_token_provider=get_token,
-# )
+def _ollama_reachable(base_url: str) -> bool:
+    try:
+        resp = requests.get(f"{base_url.rstrip('/')}/api/tags", timeout=0.6)
+        return resp.ok
+    except Exception:
+        return False
 
 
-# ---- AWS Bedrock ----------------------------------------------------------
-# import os
-# from langchain_aws import ChatBedrockConverse
+def detect_provider() -> dict[str, Any]:
+    """Return metadata describing the active LLM provider and model."""
+    forced = os.getenv("LLM_PROVIDER", "").strip().lower()
+    custom_model = os.getenv("LLM_MODEL", "").strip()
 
-# AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID")
-# AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY")
-# AWS_REGION_NAME = os.getenv("AWS_REGION_NAME")
-# AWS_MODEL_ARN = os.getenv("AWS_MODEL_ARN")
+    gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if (forced == "gemini" or (not forced and (_is_set("GEMINI_API_KEY") or _is_set("GOOGLE_API_KEY")))) and gemini_key:
+        return {
+            "provider": "gemini",
+            "model": custom_model or "gemini-2.5-flash",
+            "free_tier": True,
+            "api_key_env": "GEMINI_API_KEY",
+            "base_url": None,
+        }
 
-# model = ChatBedrockConverse(
-#     aws_access_key_id=AWS_ACCESS_KEY_ID,
-#     aws_secret_access_key=AWS_SECRET_ACCESS_KEY,
-#     region_name=AWS_REGION_NAME,
-#     provider="anthropic",
-#     model_id=AWS_MODEL_ARN,
-# )
+    if forced == "groq" or (not forced and _is_set("GROQ_API_KEY")):
+        return {
+            "provider": "groq",
+            "model": custom_model or "llama-3.3-70b-versatile",
+            "free_tier": True,
+            "api_key_env": "GROQ_API_KEY",
+            "base_url": "https://api.groq.com/openai/v1",
+        }
+
+    if forced == "openrouter" or (not forced and _is_set("OPENROUTER_API_KEY")):
+        return {
+            "provider": "openrouter",
+            "model": custom_model or "meta-llama/llama-3.3-70b-instruct:free",
+            "free_tier": True,
+            "api_key_env": "OPENROUTER_API_KEY",
+            "base_url": "https://openrouter.ai/api/v1",
+        }
+
+    ollama_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").strip()
+    if forced == "ollama" or os.getenv("OLLAMA_ENABLED", "").lower() == "true" or (
+        not forced and _ollama_reachable(ollama_url)
+    ):
+        return {
+            "provider": "ollama",
+            "model": custom_model or os.getenv("OLLAMA_MODEL", "llama3.2"),
+            "free_tier": True,
+            "api_key_env": None,
+            "base_url": f"{ollama_url.rstrip('/')}/v1",
+        }
+
+    if forced == "openai" or (not forced and _is_set("OPENAI_API_KEY")):
+        return {
+            "provider": "openai",
+            "model": custom_model or "gpt-4.1-mini",
+            "free_tier": False,
+            "api_key_env": "OPENAI_API_KEY",
+            "base_url": os.getenv("OPENAI_BASE_URL") or None,
+        }
+
+    if forced == "anthropic" or (not forced and _is_set("ANTHROPIC_API_KEY")):
+        return {
+            "provider": "anthropic",
+            "model": custom_model or "claude-haiku-4-5",
+            "free_tier": False,
+            "api_key_env": "ANTHROPIC_API_KEY",
+            "base_url": None,
+        }
+
+    return {
+        "provider": "unconfigured",
+        "model": custom_model or "gemini-2.5-flash",
+        "free_tier": True,
+        "api_key_env": "GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY / Ollama",
+        "base_url": None,
+    }
 
 
-# ---- Google Vertex AI -----------------------------------------------------
-# Make sure your Vertex AI credentials are set up and GOOGLE_APPLICATION_CREDENTIALS
-# points to the JSON file.
+def get_active_provider_info() -> dict[str, Any]:
+    """Public helper for diagnostics, web UI, and CLI."""
+    info = detect_provider()
+    info["tavily_configured"] = _is_set("TAVILY_API_KEY")
+    info["search_backend"] = "tavily" if info["tavily_configured"] else "duckduckgo+wikipedia (free)"
+    return info
 
-# import os
-# from pathlib import Path
-# from langchain.chat_models import init_chat_model
 
-# # Resolve project root and load .env (utils/ -> project root is one level up)
-# project_root = Path(__file__).resolve().parent.parent
-# load_dotenv(dotenv_path=project_root / ".env", override=True)
+def build_model(temperature: float = 0.0, max_tokens: int | None = None):
+    """Instantiate the configured chat model using free-first routing."""
+    info = detect_provider()
+    provider = info["provider"]
+    model_name = info["model"]
 
-# # Make the credentials path absolute if it was given as a relative path
-# if "GOOGLE_APPLICATION_CREDENTIALS" in os.environ:
-#     cred_path = os.environ["GOOGLE_APPLICATION_CREDENTIALS"]
-#     if not os.path.isabs(cred_path):
-#         os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = str(project_root / cred_path.lstrip("./"))
+    kwargs: dict[str, Any] = {"temperature": temperature}
+    if max_tokens is not None:
+        kwargs["max_tokens"] = max_tokens
 
-# model = init_chat_model("google_vertexai:gemini-2.5-flash")
+    if provider == "gemini":
+        api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+        return init_chat_model(f"google_genai:{model_name}", api_key=api_key, **kwargs)
+
+    if provider == "groq":
+        return ChatOpenAI(
+            model=model_name,
+            api_key=os.getenv("GROQ_API_KEY"),
+            base_url=info["base_url"],
+            **kwargs,
+        )
+
+    if provider == "openrouter":
+        return ChatOpenAI(
+            model=model_name,
+            api_key=os.getenv("OPENROUTER_API_KEY"),
+            base_url=info["base_url"],
+            default_headers={
+                "HTTP-Referer": "https://localhost:8000",
+                "X-Title": "LangGraph 101 Automated Suite",
+            },
+            **kwargs,
+        )
+
+    if provider == "ollama":
+        return ChatOpenAI(
+            model=model_name,
+            api_key="ollama",
+            base_url=info["base_url"],
+            **kwargs,
+        )
+
+    if provider == "openai":
+        return init_chat_model(
+            f"openai:{model_name}",
+            api_key=os.getenv("OPENAI_API_KEY"),
+            base_url=info["base_url"],
+            **kwargs,
+        )
+
+    if provider == "anthropic":
+        return init_chat_model(
+            f"anthropic:{model_name}",
+            api_key=os.getenv("ANTHROPIC_API_KEY"),
+            **kwargs,
+        )
+
+    raise RuntimeError(
+        "No LLM provider is configured yet. Set one FREE option in your .env file:\n"
+        "  - GEMINI_API_KEY=<key>      (Google AI Studio free tier)\n"
+        "  - GROQ_API_KEY=<key>        (Groq free tier, ultra fast)\n"
+        "  - OPENROUTER_API_KEY=<key>  (OpenRouter :free models)\n"
+        "  - Or run Ollama locally     (http://localhost:11434)\n"
+        "Paid keys (OPENAI_API_KEY / ANTHROPIC_API_KEY) are also supported."
+    )
+
+
+class _LazyModelProxy:
+    """Delays model instantiation until an attribute is used or invoked.
+
+    Allows graph definitions, `langgraph dev`, and the web hub to import all
+    agents cleanly even before the user pastes a free API key into `.env`.
+    """
+
+    def __init__(self) -> None:
+        self._instance: Any = None
+
+    def _get(self) -> Any:
+        if self._instance is None:
+            self._instance = build_model()
+        return self._instance
+
+    def reset(self) -> None:
+        self._instance = None
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._get(), name)
+
+    def invoke(self, *args: Any, **kwargs: Any) -> Any:
+        return self._get().invoke(*args, **kwargs)
+
+    async def ainvoke(self, *args: Any, **kwargs: Any) -> Any:
+        return await self._get().ainvoke(*args, **kwargs)
+
+    def bind_tools(self, *args: Any, **kwargs: Any) -> Any:
+        return self._get().bind_tools(*args, **kwargs)
+
+    def with_structured_output(self, *args: Any, **kwargs: Any) -> Any:
+        return self._get().with_structured_output(*args, **kwargs)
+
+
+model: Any = _LazyModelProxy()
+
+
+def get_model(temperature: float = 0.0, max_tokens: int | None = None):
+    """Compatibility helper matching agents/researcher and other modules."""
+    if temperature == 0.0 and max_tokens is None:
+        return model
+    return build_model(temperature=temperature, max_tokens=max_tokens)
+
+
+def get_raw_model(temperature: float = 0.0, max_tokens: int | None = None):
+    """Return a concrete BaseChatModel instance (for libraries checking isinstance)."""
+    if temperature == 0.0 and max_tokens is None:
+        return model._get()
+    return build_model(temperature=temperature, max_tokens=max_tokens)

@@ -35,18 +35,14 @@ def think_tool(reflection: str) -> str:
 ##########################
 
 async def get_all_tools():
-    """Assemble complete toolkit for research operations.
+    """Assemble complete toolkit for research operations using FREE search.
 
-    Returns tools including OpenAI's native web search.
+    Uses Tavily if TAVILY_API_KEY is configured, otherwise DuckDuckGo HTML
+    search with Wikipedia API fallback (no API key required).
     """
-    # Core research tools
-    tools = [tool(ResearchComplete), think_tool]
+    from utils.free_search import free_web_search
 
-    # Add OpenAI's native web search
-    # This is a special tool definition that OpenAI models recognize
-    tools.append({"type": "web_search_preview"})
-
-    return tools
+    return [tool(ResearchComplete), think_tool, free_web_search]
 
 
 def get_notes_from_tool_calls(messages: list[MessageLikeRepresentation]):

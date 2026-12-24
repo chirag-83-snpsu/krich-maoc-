@@ -50,27 +50,21 @@ from agents.researcher.utils import (
 )
 
 from dotenv import load_dotenv
+from utils.models import get_model as _shared_get_model
 
 load_dotenv("../../.env")
 
-# ===== HARDCODED CONFIGURATION =====
-# These values are hardcoded for simplicity in this educational example
-RESEARCH_MODEL = "openai:gpt-4.1-mini"
+# ===== CONFIGURATION (Free-First via utils/models.py) =====
 MAX_RESEARCHER_ITERATIONS = 3  # Number of research supervisor iterations
 MAX_REACT_TOOL_CALLS = 10  # Max tool calls per researcher
 MAX_CONCURRENT_RESEARCH_UNITS = 5  # Max parallel research units
 MAX_STRUCTURED_OUTPUT_RETRIES = 3  # Retry attempts for structured outputs
-MAX_OUTPUT_TOKENS = 10000  # Max tokens for model outputs
+MAX_OUTPUT_TOKENS = 4096  # Safe default across free tier models
 
 
 def get_model():
-    """Get or create the model instance."""
-    return init_chat_model(
-        model=RESEARCH_MODEL,
-        max_tokens=MAX_OUTPUT_TOKENS,
-        api_key=os.getenv("OPENAI_API_KEY"),
-        use_responses_api=True
-    )
+    """Get or create the active free-first model instance."""
+    return _shared_get_model(max_tokens=MAX_OUTPUT_TOKENS)
 
 
 async def clarify_with_user(state: AgentState, config: RunnableConfig):

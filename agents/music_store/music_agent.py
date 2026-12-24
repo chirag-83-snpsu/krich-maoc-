@@ -98,7 +98,6 @@ def check_for_songs(song_title):
     )
 
 music_tools = [get_albums_by_artist, get_tracks_by_artist, get_songs_by_genre, check_for_songs]
-llm_with_music_tools = model.bind_tools(music_tools)
 
 
 # Node
@@ -146,7 +145,8 @@ def music_assistant(state: State):
     Message history is also attached.  
     """
 
-    # Invoke the model
+    # Invoke the model (bind tools lazily so imports work before API keys are set)
+    llm_with_music_tools = model.bind_tools(music_tools)
     response = llm_with_music_tools.invoke([SystemMessage(music_assistant_prompt)] + state["messages"])
     
     # Update the state

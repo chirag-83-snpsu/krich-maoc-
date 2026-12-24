@@ -17,36 +17,14 @@ from datetime import datetime
 
 from deepagents import create_deep_agent
 from deepagents.backends import CompositeBackend, FilesystemBackend, StoreBackend
-from langchain_core.tools import tool
-from tavily import TavilyClient
 
-from utils.models import model
+from utils.free_search import free_web_search
+from utils.models import get_raw_model
 
 AGENT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# --- Tools ---
-
-tavily_client = TavilyClient()
-
-
-@tool(parse_docstring=True)
-def tavily_search(query: str) -> str:
-    """Search the web for information on a given query.
-
-    Args:
-        query: Search query to execute
-    """
-    search_results = tavily_client.search(query, max_results=3, topic="general")
-
-    result_texts = []
-    for result in search_results.get("results", []):
-        url = result["url"]
-        title = result["title"]
-        content = result.get("content", "No content available")
-        result_text = f"## {title}\n**URL:** {url}\n\n{content}\n\n---\n"
-        result_texts.append(result_text)
-
-    return f"Found {len(result_texts)} result(s) for '{query}':\n\n{''.join(result_texts)}"
+# --- Tools (Free DuckDuckGo/Wikipedia search, optional Tavily upgrade) ---
+tavily_search = free_web_search
 
 # --- Research Subagent ---
 
@@ -95,7 +73,7 @@ composite_backend = CompositeBackend(
 # --- Agent ---
 
 agent = create_deep_agent(
-    model=model,
+    model=get_raw_model(),
     tools=[tavily_search],
     system_prompt="You are an expert research assistant.",
     memory=["./AGENTS.md"],
