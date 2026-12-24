@@ -1,18 +1,15 @@
-"""LangGraph® Multi-Agent Automated Hub — Minimalist Editorial Edition.
+"""LangGraph® Multi-Agent Automated Hub — Minimalist Editorial Workbench.
 
-Full-featured production web application implementing the 'Editorial Cinematic'
-UI/UX design system (Instrument Serif + Inter, deep navy-and-white palette,
-full-bleed looping art video hero, staggered fade-rise animations, and pill
-action buttons) with:
-  - All 3 Multi-Agent Teams wired live (Music Store Team, Deep Research Team,
-    Deep Agent Studio) + Email Triage & Memory + Self-Corrective RAG + 101 Assistant
-  - Real-time Server-Sent Events (SSE) step-by-step Activity Timeline
-  - Live Human-in-the-Loop (HITL) Approve / Edit / Reject / Reply controls
-  - Persistent thread inspector & cross-agent memory dashboard
-  - Automated evaluation runner & free zero-key web search
-
-Run locally:
-  .venv\\Scripts\\python.exe app.py
+Implements the 'Editorial Cinematic' design system (Instrument Serif + Inter,
+deep navy-and-white palette, full-bleed serene art hero video, staggered
+fade-rise entrance animations, and solid black pill actions) over a cohesive
+multi-agent workbench featuring:
+  - Balanced 6-column team rail (zero ragged wrapping)
+  - Human-readable live architectural stepper (no raw snake_case tokens)
+  - Side-by-side Workbench (Composer + Activity Timeline | Response + HITL)
+  - Real-time SSE streaming & Approve / Edit / Reject / Reply / Skip gates
+  - Rich readable Free Search, Live Evaluations KPIs, and Cross-Agent Memory cards
+  - Numbered 01–10 Architectural Directory linked directly to the Studio
 """
 
 from __future__ import annotations
@@ -44,6 +41,7 @@ from utils.utils import extract_text
 
 ROOT = Path(__file__).resolve().parent
 LANGGRAPH_JSON = ROOT / "langgraph.json"
+EVAL_RESULTS_FILE = ROOT / "eval_results.json"
 
 INDEX_HTML = r"""<!doctype html>
 <html lang="en">
@@ -58,25 +56,28 @@ INDEX_HTML = r"""<!doctype html>
     :root {
       --navy: #0f172a;
       --muted: hsl(215, 25%, 32%);
+      --subtle: #64748b;
       --black: #000000;
       --white: #ffffff;
-      --surface: #ffffff;
-      --surface-soft: #f8fafc;
-      --border: #e2e8f0;
+      --paper: #fafbfc;
+      --border: #e5e7eb;
       --border-strong: rgba(15, 23, 42, 0.22);
       --bg-fallback: hsl(201, 100%, 13%);
+      --ok: #15803d;
       --ok-bg: #f0fdf4;
-      --ok-ink: #166534;
       --ok-border: #bbf7d0;
+      --warn: #b45309;
       --warn-bg: #fffbeb;
-      --warn-ink: #92400e;
       --warn-border: #fde68a;
-      --err-bg: #fef2f2;
-      --err-ink: #991b1b;
-      --err-border: #fecaca;
+      --info: #0369a1;
       --info-bg: #f0f9ff;
-      --info-ink: #075985;
       --info-border: #bae6fd;
+      --err: #b91c1c;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --shadow-soft: 0 20px 50px -24px rgba(15, 23, 42, 0.14);
     }
 
     * { box-sizing: border-box; }
@@ -84,21 +85,26 @@ INDEX_HTML = r"""<!doctype html>
 
     body {
       margin: 0;
-      font-family: 'Inter', sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       font-weight: 400;
       color: var(--navy);
       background: var(--white);
       -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
     }
 
-    /* Entrance Animations */
+    /* Entrance & Live Pulse */
     @keyframes fade-rise {
       from { opacity: 0; transform: translateY(24px); }
       to { opacity: 1; transform: translateY(0); }
     }
+    @keyframes step-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
     @keyframes pulse-dot {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.85); }
+      50% { opacity: 0.4; transform: scale(0.82); }
     }
     .fade-rise { opacity: 0; animation: fade-rise 0.8s ease-out forwards; }
     .delay-0 { animation-delay: 0s; }
@@ -107,13 +113,13 @@ INDEX_HTML = r"""<!doctype html>
 
     /* 3-Column Navigation Bar */
     .nav-shell {
-      position: fixed; top: 0; left: 0; right: 0; z-index: 40;
-      transition: background-color 0.3s ease, border-color 0.3s ease, backdrop-filter 0.3s ease;
+      position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+      transition: background-color 0.28s ease, border-color 0.28s ease, backdrop-filter 0.28s ease;
     }
     .nav-shell.scrolled {
-      background: rgba(255, 255, 255, 0.88);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid rgba(15, 23, 42, 0.08);
     }
     .nav-inner {
@@ -122,12 +128,17 @@ INDEX_HTML = r"""<!doctype html>
     }
     .brand {
       font-family: 'Instrument Serif', serif; font-size: 30px; font-weight: 400;
-      line-height: 1; color: var(--navy); text-decoration: none; letter-spacing: -0.5px; justify-self: start;
+      line-height: 1; color: var(--navy); text-decoration: none; letter-spacing: -0.5px;
+      justify-self: start;
     }
     .brand sup { font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 500; margin-left: 1px; }
     .nav-links { display: flex; align-items: center; gap: 40px; list-style: none; margin: 0; padding: 0; }
-    .nav-links a { font-size: 14px; font-weight: 500; color: var(--navy); text-decoration: none; transition: opacity 0.2s ease; }
-    .nav-links a:hover { opacity: 0.62; }
+    .nav-links a {
+      font-size: 14px; font-weight: 500; color: var(--navy); text-decoration: none;
+      padding-bottom: 3px; border-bottom: 1.5px solid transparent;
+      transition: border-color 0.2s ease, opacity 0.2s ease;
+    }
+    .nav-links a:hover, .nav-links a:focus-visible { border-bottom-color: var(--navy); opacity: 1; }
     .nav-cta-wrap { justify-self: end; }
 
     /* Pill Action Buttons */
@@ -135,19 +146,20 @@ INDEX_HTML = r"""<!doctype html>
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
       border: none; border-radius: 9999px; background-color: var(--black); color: var(--white);
       font-family: 'Inter', sans-serif; font-weight: 500; text-decoration: none; cursor: pointer;
-      transition: transform 0.2s ease-in-out, opacity 0.2s ease, background-color 0.2s ease;
+      white-space: nowrap;
+      transition: transform 0.2s ease-in-out, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
     }
     .pill-btn:hover:not(:disabled) { transform: scale(1.03); }
-    .pill-btn:active:not(:disabled) { transform: scale(0.99); }
+    .pill-btn:active:not(:disabled) { transform: scale(0.985); }
     .pill-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .pill-btn-sm { padding: 10px 24px; font-size: 14px; }
     .pill-btn-xs { padding: 7px 14px; font-size: 12px; }
     .pill-btn-hero { padding: 20px 56px; font-size: 16px; margin-top: 48px; }
     .pill-btn-outline { background: var(--white); color: var(--navy); border: 1px solid var(--border-strong); }
-    .pill-btn-outline:hover:not(:disabled) { background: var(--surface-soft); }
-    .pill-btn-danger { background: var(--err-bg); color: var(--err-ink); border: 1px solid var(--err-border); }
+    .pill-btn-outline:hover:not(:disabled) { background: var(--paper); border-color: var(--navy); }
+    .pill-btn-danger { background: var(--err-bg); color: var(--err); border: 1px solid var(--err-border); }
 
-    /* Full-Bleed Editorial Video Hero */
+    /* Hero */
     .hero {
       position: relative; min-height: 100vh; width: 100%;
       display: flex; align-items: center; justify-content: center;
@@ -157,28 +169,32 @@ INDEX_HTML = r"""<!doctype html>
     .hero-overlay {
       position: absolute; inset: 0; z-index: 1;
       background:
-        radial-gradient(circle at 50% 48%, rgba(255,255,255,0.74) 0%, rgba(255,255,255,0.44) 48%, rgba(15,23,42,0.2) 100%),
-        linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.14) 55%, rgba(255,255,255,0.97) 100%);
+        radial-gradient(circle at 50% 48%, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.62) 48%, rgba(15,23,42,0.2) 100%),
+        linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.26) 56%, rgba(255,255,255,1) 100%);
     }
     .hero-content {
       position: relative; z-index: 2; max-width: 1280px; width: 100%;
       padding: 120px 32px 96px; text-align: center;
       display: flex; flex-direction: column; align-items: center;
     }
-    .hero-status { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 32px; }
+    .hero-status { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 30px; }
     .status-pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 9999px;
-      font-size: 12px; font-weight: 500; background: rgba(255,255,255,0.82);
-      border: 1px solid rgba(15,23,42,0.12); color: var(--navy); backdrop-filter: blur(8px);
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 9999px;
+      font-size: 12px; font-weight: 500; background: var(--white);
+      border: 1px solid var(--border); color: var(--navy); line-height: 1.2;
     }
-    .status-pill.ok { background: rgba(240,253,244,0.92); border-color: var(--ok-border); color: var(--ok-ink); }
-    .status-pill.warn { background: rgba(255,251,235,0.94); border-color: var(--warn-border); color: var(--warn-ink); }
-    .dot-live { width: 7px; height: 7px; border-radius: 9999px; background: #16a34a; animation: pulse-dot 1.8s infinite; }
+    .hero .status-pill { background: rgba(255,255,255,0.86); border-color: rgba(15,23,42,0.12); backdrop-filter: blur(8px); }
+    .status-pill.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+    .status-pill.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+    .status-pill.info { background: var(--info-bg); border-color: var(--info-border); color: var(--info); }
+    .status-pill.err { background: var(--err-bg); border-color: var(--err-border); color: var(--err); }
+    .dot { width: 7px; height: 7px; border-radius: 9999px; background: currentColor; flex-shrink: 0; }
+    .dot.pulse { animation: pulse-dot 1.5s infinite; }
 
     .hero h1 {
       font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 80px;
       line-height: 0.95; letter-spacing: -2.46px; color: var(--navy);
-      margin: 0 0 28px; max-width: 1020px;
+      margin: 0 0 28px; max-width: 1000px;
     }
     .hero h1 em {
       font-style: normal; color: var(--black);
@@ -187,216 +203,374 @@ INDEX_HTML = r"""<!doctype html>
     }
     .hero p {
       font-size: 18px; font-weight: 400; line-height: 1.625;
-      color: var(--muted); max-width: 670px; margin: 0 auto;
+      color: #1e293b; max-width: 670px; margin: 0 auto; text-wrap: balance;
     }
 
-    /* Editorial Sections */
-    .section { max-width: 1280px; margin: 0 auto; padding: 84px 32px; border-top: 1px solid var(--border); }
-    .section:first-of-type { border-top: none; }
+    /* Section Shell */
+    .section { max-width: 1280px; margin: 0 auto; padding: 72px 32px; border-top: 1px solid var(--border); scroll-margin-top: 84px; }
+    .section-studio { padding-top: 96px; border-top: none; }
+    #memory { scroll-margin-top: 96px; }
     .section-header {
       display: flex; justify-content: space-between; align-items: flex-end;
-      flex-wrap: wrap; gap: 16px; margin-bottom: 36px;
+      flex-wrap: wrap; gap: 16px; margin-bottom: 28px;
     }
     .eyebrow {
       font-size: 11px; font-weight: 600; text-transform: uppercase;
-      letter-spacing: 0.14em; color: var(--muted); margin-bottom: 8px;
+      letter-spacing: 0.14em; color: var(--subtle); margin-bottom: 6px;
     }
     .section-title {
-      font-family: 'Instrument Serif', serif; font-size: 48px; font-weight: 400;
-      line-height: 1; letter-spacing: -1.4px; color: var(--navy); margin: 0;
+      font-family: 'Instrument Serif', serif; font-size: 46px; font-weight: 400;
+      line-height: 0.98; letter-spacing: -1.3px; color: var(--navy); margin: 0;
     }
-    .section-sub { font-size: 15px; line-height: 1.6; color: var(--muted); max-width: 520px; margin: 0; }
+    .section-sub { font-size: 14px; line-height: 1.6; color: var(--muted); max-width: 440px; margin: 0; }
 
-    /* Multi-Agent Studio Tabs */
-    .team-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
-    .tab-btn {
-      border: 1px solid var(--border); background: var(--white); color: var(--navy);
-      padding: 10px 18px; border-radius: 9999px; font-size: 13px; font-weight: 500;
-      cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 7px;
+    /* Balanced 6-Column Editorial Team Rail (zero orphan wrap!) */
+    .team-rail {
+      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 1px; background: var(--border); border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden; margin-bottom: 18px;
     }
-    .tab-btn:hover { border-color: rgba(15,23,42,0.35); background: var(--surface-soft); }
-    .tab-btn.active { background: var(--black); color: var(--white); border-color: var(--black); }
-    .tab-badge {
-      font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
-      padding: 2px 7px; border-radius: 9999px; background: rgba(15,23,42,0.07); color: var(--muted);
+    .rail-item {
+      border: none; background: var(--white); padding: 14px 16px; text-align: left;
+      cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
-    .tab-btn.active .tab-badge { background: rgba(255,255,255,0.2); color: var(--white); }
+    .rail-item:hover { background: var(--paper); }
+    .rail-item.active { background: var(--black); color: var(--white); }
+    .rail-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .rail-num {
+      font-family: 'Instrument Serif', serif; font-size: 18px; line-height: 1;
+      color: var(--subtle);
+    }
+    .rail-item.active .rail-num { color: rgba(255,255,255,0.65); }
+    .rail-tag {
+      font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--subtle);
+    }
+    .rail-item.active .rail-tag { color: rgba(255,255,255,0.72); }
+    .rail-name { font-size: 13px; font-weight: 600; line-height: 1.25; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rail-item.active .rail-name { color: var(--white); }
 
-    /* Pipeline Strip */
-    .pipeline-strip {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-      padding: 14px 18px; background: var(--surface-soft); border: 1px solid var(--border);
-      border-radius: 14px; margin-bottom: 24px;
+    /* Clean Architectural Stepper Strip */
+    .stepper {
+      display: flex; align-items: center; justify-content: space-between; gap: 0;
+      padding: 12px 20px; border: 1px solid var(--border); border-radius: 14px;
+      background: var(--paper); margin-bottom: 18px; overflow-x: auto;
     }
-    .pipe-node {
-      padding: 5px 12px; border-radius: 9999px; font-size: 12px; font-weight: 500;
-      background: var(--white); border: 1px solid var(--border); color: var(--muted);
-      transition: all 0.25s ease;
+    .step-stage {
+      display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
+      font-size: 12px; font-weight: 500; color: var(--subtle); padding: 4px 2px;
+      transition: color 0.2s ease;
     }
-    .pipe-node.active { background: var(--black); color: var(--white); border-color: var(--black); }
-    .pipe-node.done { background: var(--ok-bg); color: var(--ok-ink); border-color: var(--ok-border); }
-    .pipe-node.paused { background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-border); }
-    .pipe-arrow { color: #94a3b8; font-size: 13px; }
+    .step-stage .s-dot {
+      width: 20px; height: 20px; border-radius: 9999px; border: 1px solid var(--border-strong);
+      background: var(--white); display: inline-flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 600; color: var(--subtle);
+    }
+    .step-stage.done { color: var(--ok); }
+    .step-stage.done .s-dot { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+    .step-stage.paused { color: var(--warn); }
+    .step-stage.paused .s-dot { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+    .step-stage.active { color: var(--navy); font-weight: 600; }
+    .step-stage.active .s-dot { background: var(--black); border-color: var(--black); color: var(--white); }
+    .step-line { flex: 1; min-width: 20px; height: 1px; background: var(--border); margin: 0 12px; }
 
-    /* Composer Card */
-    .composer {
-      background: var(--surface-soft); border: 1px solid var(--border);
-      border-radius: 20px; padding: 26px 28px; margin-bottom: 24px;
+    /* Unified Side-by-Side Editorial Workbench (Fits ONE viewport!) */
+    .workbench {
+      display: grid; grid-template-columns: minmax(360px, 43%) minmax(0, 57%);
+      border: 1px solid var(--border); border-radius: var(--radius-lg);
+      overflow: hidden; background: var(--white); box-shadow: var(--shadow-soft);
+      min-height: 540px;
     }
-    .composer-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
-    .composer h3 {
-      font-family: 'Instrument Serif', serif; font-size: 32px; font-weight: 400;
-      letter-spacing: -0.6px; margin: 0 0 4px; color: var(--navy);
+    .wb-left {
+      background: var(--paper); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; min-width: 0;
     }
-    .composer-desc { font-size: 14px; color: var(--muted); margin: 0; }
-    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
+    .wb-right {
+      background: var(--white); display: flex; flex-direction: column; min-width: 0;
+    }
+
+    /* Composer inside Left Pane */
+    .composer-pane { padding: 22px 24px 18px; border-bottom: 1px solid var(--border); }
+    .composer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+    .composer-title {
+      font-family: 'Instrument Serif', serif; font-size: 28px; font-weight: 400;
+      letter-spacing: -0.5px; line-height: 1.05; margin: 0; color: var(--navy);
+    }
+    .composer-desc { font-size: 12.5px; line-height: 1.5; color: var(--muted); margin: 0 0 12px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
     .preset-chip {
-      font-size: 12px; padding: 6px 12px; border-radius: 9999px; background: var(--white);
-      border: 1px solid var(--border); color: var(--navy); cursor: pointer; transition: border-color 0.2s ease;
+      font-size: 11.5px; font-weight: 500; padding: 5px 11px; border-radius: 9999px;
+      background: var(--white); border: 1px solid var(--border); color: var(--navy);
+      cursor: pointer; transition: all 0.18s ease;
     }
-    .preset-chip:hover { border-color: var(--navy); }
-    .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .preset-chip:hover { border-color: var(--navy); background: #f1f5f9; }
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
     .field-label {
-      display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
-      text-transform: uppercase; color: var(--muted); margin-bottom: 6px;
+      display: block; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--subtle); margin-bottom: 5px;
     }
     input, textarea {
       width: 100%; background: var(--white); color: var(--navy);
-      border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px;
-      font-family: 'Inter', sans-serif; font-size: 14px; line-height: 1.5;
+      border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px;
+      font-family: 'Inter', sans-serif; font-size: 13.5px; line-height: 1.5;
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
-    input:focus, textarea:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(15,23,42,0.08); }
-    textarea { min-height: 82px; resize: vertical; }
-    .composer-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
-    .run-meta { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+    input:focus, textarea:focus {
+      outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.07);
+    }
+    textarea { min-height: 76px; max-height: 160px; resize: none; }
+    .composer-actions {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px; margin-top: 12px;
+    }
+    .kbd-hint { font-size: 11px; color: var(--subtle); }
 
-    /* Live 2-Column Activity View */
-    .studio-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 22px; align-items: start; }
-    .card-box {
-      background: var(--white); border: 1px solid var(--border); border-radius: 20px; padding: 24px;
-      min-height: 360px; display: flex; flex-direction: column;
+    /* Live Timeline inside Left Pane */
+    .timeline-pane { flex: 1; display: flex; flex-direction: column; padding: 16px 24px 18px; min-height: 220px; }
+    .pane-subhead {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
     }
-    .card-box-head {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--border);
+    .pane-subhead span.lbl {
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--subtle);
     }
-    .card-box h4 {
-      font-family: 'Instrument Serif', serif; font-size: 26px; font-weight: 400; margin: 0; color: var(--navy);
+    .timeline {
+      position: relative; display: flex; flex-direction: column; gap: 10px;
+      max-height: 310px; overflow-y: auto; padding-left: 18px; padding-right: 4px;
     }
-
-    /* Timeline */
-    .timeline { display: flex; flex-direction: column; gap: 12px; max-height: 540px; overflow-y: auto; padding-right: 4px; }
-    .timeline-empty { color: var(--muted); font-size: 14px; padding: 36px 12px; text-align: center; line-height: 1.6; }
+    .timeline::before {
+      content: ''; position: absolute; left: 5px; top: 8px; bottom: 8px;
+      width: 1px; background: var(--border);
+    }
+    .timeline.empty { padding-left: 0; }
+    .timeline.empty::before { display: none; }
+    .timeline-empty {
+      font-size: 13px; color: var(--subtle); line-height: 1.6;
+      padding: 20px 14px; border: 1px dashed var(--border); border-radius: 12px;
+      text-align: center; background: var(--white);
+    }
     .step-item {
-      border: 1px solid var(--border); border-left: 3px solid var(--navy);
-      border-radius: 12px; padding: 12px 14px; background: var(--surface-soft);
-      animation: fade-rise 0.35s ease-out both;
+      position: relative; background: var(--white); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; animation: step-in 0.28s ease-out both;
     }
-    .step-item.kind-handoff { border-left-color: #0284c7; background: var(--info-bg); }
-    .step-item.kind-router { border-left-color: #4f46e5; }
-    .step-item.kind-memory { border-left-color: #16a34a; background: var(--ok-bg); }
-    .step-item.kind-hitl { border-left-color: #d97706; background: var(--warn-bg); }
-    .step-item.kind-tool { border-left-color: #475569; }
-    .step-item.kind-grader { border-left-color: #0d9488; }
-    .step-item.kind-output { border-left-color: #000000; background: var(--white); }
-    .step-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
-    .step-title { font-size: 13px; font-weight: 600; color: var(--navy); }
-    .step-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); }
-    .step-role { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px; }
+    .step-item::before {
+      content: ''; position: absolute; left: -17px; top: 14px; width: 9px; height: 9px;
+      border-radius: 9999px; background: var(--navy); border: 2px solid var(--paper);
+    }
+    .step-item.kind-handoff::before { background: var(--info); }
+    .step-item.kind-router::before { background: #4f46e5; }
+    .step-item.kind-memory::before { background: var(--ok); }
+    .step-item.kind-hitl::before { background: var(--warn); }
+    .step-item.kind-grader::before { background: #0d9488; }
+    .step-item.kind-hitl { background: var(--warn-bg); border-color: var(--warn-border); }
+    .step-item.kind-memory { background: var(--ok-bg); border-color: var(--ok-border); }
+    .step-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .step-title { font-size: 12.5px; font-weight: 600; color: var(--navy); }
+    .step-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--subtle); }
+    .step-role { font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; color: var(--subtle); margin: 2px 0 4px; }
     .step-detail {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
-      line-height: 1.5; color: var(--navy); white-space: pre-wrap; word-break: break-word; margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+      line-height: 1.45; color: var(--muted); white-space: pre-wrap; word-break: break-word; margin: 0;
+    }
+    .step-details-toggle { margin-top: 4px; }
+    .step-details-toggle summary {
+      font-size: 11px; font-weight: 500; color: var(--subtle); cursor: pointer; user-select: none;
     }
 
-    /* Human-in-the-Loop Approval Panel */
+    /* Right Pane: Response Canvas + HITL Sheet */
+    .output-head {
+      padding: 18px 26px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .output-head-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .output-head h4 {
+      font-family: 'Instrument Serif', serif; font-size: 26px; font-weight: 400;
+      margin: 0; color: var(--navy);
+    }
+    .output-tools { display: flex; align-items: center; gap: 6px; }
+    .output-scroll { flex: 1; padding: 24px 26px; overflow-y: auto; max-height: 540px; display: flex; flex-direction: column; gap: 16px; }
+
+    /* HITL Approval Sheet */
     .hitl-panel {
-      display: none; margin-bottom: 16px; border: 1px solid var(--warn-border);
-      background: var(--warn-bg); border-radius: 14px; padding: 16px 18px;
-      animation: fade-rise 0.35s ease-out both;
+      display: none; border: 1px solid var(--warn-border); background: var(--warn-bg);
+      border-radius: 14px; padding: 16px 18px; animation: step-in 0.3s ease-out both;
     }
     .hitl-panel.visible { display: block; }
-    .hitl-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--warn-ink); margin-bottom: 6px; }
+    .hitl-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .hitl-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--warn); }
     .hitl-prompt {
       font-size: 13px; line-height: 1.55; color: var(--navy); white-space: pre-wrap;
-      background: rgba(255,255,255,0.75); border: 1px solid var(--warn-border);
-      border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; max-height: 200px; overflow: auto;
+      background: rgba(255,255,255,0.85); border: 1px solid var(--warn-border);
+      border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; max-height: 170px; overflow: auto;
     }
     .hitl-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
-    /* Output Viewer */
-    .output-body {
-      flex: 1; font-size: 14px; line-height: 1.65; color: var(--navy);
-      white-space: pre-wrap; word-break: break-word; overflow-y: auto; max-height: 460px;
-      background: var(--surface-soft); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
-    }
+    /* Output Markdown Canvas */
+    .output-body { flex: 1; font-size: 14.5px; line-height: 1.7; color: var(--navy); word-break: break-word; }
+    .output-body p { margin: 0 0 12px; }
     .output-body h1, .output-body h2, .output-body h3 {
-      font-family: 'Instrument Serif', serif; font-weight: 400; margin: 14px 0 6px; line-height: 1.1;
+      font-family: 'Instrument Serif', serif; font-weight: 400; line-height: 1.12;
+      margin: 18px 0 8px; color: var(--navy);
     }
-    .output-body a { color: #0369a1; }
+    .output-body h1 { font-size: 32px; }
+    .output-body h2 { font-size: 26px; }
+    .output-body h3 { font-size: 21px; }
+    .output-body ul, .output-body ol { margin: 6px 0 14px; padding-left: 22px; }
+    .output-body li { margin: 4px 0; }
+    .output-body code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
+      background: #f1f5f9; border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px;
+    }
+    .output-body pre {
+      background: #0f172a; color: #f8fafc; border-radius: 12px; padding: 14px;
+      overflow-x: auto; font-size: 12.5px; line-height: 1.5; margin: 10px 0 14px;
+    }
+    .output-body pre code { background: none; border: none; padding: 0; color: inherit; }
+    .output-body a { color: var(--info); text-decoration: underline; text-underline-offset: 3px; }
+    .output-empty {
+      height: 100%; min-height: 280px; display: flex; flex-direction: column;
+      justify-content: center; align-items: center; text-align: center; gap: 16px; color: var(--subtle);
+    }
+    .output-empty h5 {
+      font-family: 'Instrument Serif', serif; font-size: 30px; font-weight: 400;
+      margin: 0; color: var(--navy);
+    }
+    .guide-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; font-size: 12.5px; }
+    .guide-steps span {
+      padding: 6px 12px; border-radius: 9999px; background: var(--paper); border: 1px solid var(--border);
+    }
+    .raw-pre {
+      margin: 0; background: var(--paper); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; line-height: 1.55; white-space: pre-wrap; color: var(--navy);
+    }
 
-    /* Recent Threads */
-    .threads-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    /* Recent Sessions Footer inside Workbench */
+    .wb-footer {
+      border-top: 1px solid var(--border); background: var(--paper);
+      padding: 12px 26px; display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px;
+    }
+    .threads-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .thread-chip {
       border: 1px solid var(--border); background: var(--white); color: var(--navy);
-      border-radius: 10px; padding: 7px 12px; font-size: 12px; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 6px;
+      border-radius: 9999px; padding: 5px 11px; font-size: 11.5px; font-weight: 500;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      transition: border-color 0.18s ease;
     }
     .thread-chip:hover { border-color: var(--navy); }
-    .thread-chip .t-status { width: 7px; height: 7px; border-radius: 9999px; background: #16a34a; }
-    .thread-chip .t-status.interrupted { background: #d97706; }
-    .thread-chip .t-status.error { background: #dc2626; }
+    .thread-chip .t-dot { width: 6px; height: 6px; border-radius: 9999px; background: var(--ok); }
+    .thread-chip .t-dot.interrupted { background: var(--warn); }
+    .thread-chip .t-dot.error { background: var(--err); }
+    .session-meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--subtle); }
 
-    /* Registry & Aux Cards */
-    .workspace-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+    /* Numbered Editorial Index (#agents) */
+    .index-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 48px; border-top: 1px solid var(--border);
+    }
+    .index-row {
+      display: grid; grid-template-columns: 44px 1fr auto; align-items: baseline; gap: 12px;
+      padding: 18px 0; border-bottom: 1px solid var(--border);
+      transition: padding-left 0.2s ease;
+    }
+    .index-row:hover { padding-left: 6px; }
+    .index-num { font-family: 'Instrument Serif', serif; font-size: 24px; color: var(--subtle); }
+    .index-name { font-family: 'Instrument Serif', serif; font-size: 25px; line-height: 1.1; color: var(--navy); }
+    .index-path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; color: var(--subtle); margin-top: 3px; word-break: normal; overflow-wrap: break-word;
+    }
+    .index-action {
+      font-size: 12px; font-weight: 500; color: var(--navy); text-decoration: none;
+      border-bottom: 1px solid rgba(15,23,42,0.28); padding-bottom: 2px; cursor: pointer;
+      background: none; border-top: none; border-left: none; border-right: none;
+    }
+    .index-action:hover { border-bottom-color: var(--black); }
+
+    /* KPI Strip + Aux Panels */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px; background: var(--border); border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden; margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: var(--white); padding: 22px 26px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .kpi-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em; color: var(--subtle); margin-bottom: 6px; }
+    .kpi-value {
+      font-family: 'Instrument Serif', serif; font-size: 40px; line-height: 1.05;
+      min-height: 42px; display: flex; align-items: flex-end; letter-spacing: -1px; color: var(--navy);
+    }
+    .kpi-sub { font-size: 12px; color: var(--subtle); margin-top: 6px; }
+
+    .aux-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
     .panel {
-      background: var(--surface-soft); border: 1px solid var(--border);
-      border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 12px;
+      background: var(--paper); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 26px; display: flex; flex-direction: column; gap: 12px;
     }
     .panel h3 { font-family: 'Instrument Serif', serif; font-size: 30px; font-weight: 400; margin: 0; color: var(--navy); }
-    .panel p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
-    pre.code-out {
-      margin: 4px 0 0; background: var(--white); color: var(--navy);
-      border: 1px solid var(--border); border-radius: 12px; padding: 14px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
-      line-height: 1.5; overflow: auto; max-height: 240px; white-space: pre-wrap;
+    .panel p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+    .search-row { display: flex; gap: 8px; }
+    .result-list { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+    .result-card {
+      background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
     }
-    .graphs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; list-style: none; margin: 0; padding: 0; }
-    .graph-item {
-      border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px; background: var(--white);
-      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    .result-card a { font-size: 13.5px; font-weight: 600; color: var(--navy); text-decoration: none; }
+    .result-card a:hover { text-decoration: underline; }
+    .result-card .rc-meta { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--subtle); margin: 3px 0 5px; }
+    .result-card p { font-size: 12.5px; line-height: 1.5; color: var(--muted); margin: 0; }
+
+    .eval-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--white); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
     }
-    .graph-item:hover { transform: translateY(-2px); border-color: rgba(15,23,42,0.28); box-shadow: 0 12px 30px rgba(15,23,42,0.05); }
-    .graph-item-name { font-family: 'Instrument Serif', serif; font-size: 24px; line-height: 1.15; margin: 0 0 6px; color: var(--navy); }
-    .graph-item-path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); word-break: break-word; }
+    .eval-row strong { font-size: 13px; color: var(--navy); }
+    .eval-row .ev-sub { font-size: 11.5px; color: var(--subtle); }
 
-    footer { border-top: 1px solid var(--border); padding: 40px 32px; text-align: center; color: var(--muted); font-size: 13px; }
-    footer strong { font-family: 'Instrument Serif', serif; font-size: 20px; font-weight: 400; color: var(--navy); margin-right: 8px; }
+    .memory-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 8px; }
+    .mem-col { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .mem-col h4 { font-family: 'Instrument Serif', serif; font-size: 22px; font-weight: 400; margin: 0 0 10px; color: var(--navy); }
+    .mem-entry { font-size: 12.5px; line-height: 1.5; color: var(--muted); padding: 8px 0; border-top: 1px solid var(--border); }
+    .mem-entry:first-of-type { border-top: none; padding-top: 2px; }
 
-    @media (max-width: 960px) {
-      .studio-grid, .workspace-grid, .field-grid { grid-template-columns: 1fr; }
+    footer { border-top: 1px solid var(--border); padding: 40px 32px; text-align: center; color: var(--subtle); font-size: 13px; }
+    footer strong { font-family: 'Instrument Serif', serif; font-size: 22px; font-weight: 400; color: var(--navy); margin-right: 8px; }
+
+    /* Responsive */
+    @media (max-width: 1100px) {
+      .team-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .workbench { grid-template-columns: 1fr; }
+      .wb-left { border-right: none; border-bottom: 1px solid var(--border); }
+      .memory-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 900px) {
+      .index-grid, .aux-grid, .kpi-grid { grid-template-columns: 1fr; }
       .nav-links { display: none; }
       .nav-inner { grid-template-columns: 1fr auto; }
     }
     @media (max-width: 640px) {
+      .team-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .field-grid { grid-template-columns: 1fr; }
       .nav-inner { padding: 18px 20px; }
       .hero-content { padding: 108px 20px 72px; }
       .hero h1 { font-size: 48px; letter-spacing: -1.4px; }
       .hero p { font-size: 16px; }
-      .section { padding: 64px 20px; }
-      .section-title { font-size: 38px; }
-      .composer, .card-box, .panel { padding: 20px; }
+      .section { padding: 56px 20px; }
+      .section-title { font-size: 36px; }
+      .composer-pane, .timeline-pane, .output-head, .output-scroll { padding: 18px; }
     }
   </style>
 </head>
 <body>
-  <!-- Navigation Bar -->
+  <!-- 3-Column Navigation Bar -->
   <header class="nav-shell" id="nav-shell">
     <nav class="nav-inner">
       <a href="#" class="brand">LangGraph<sup>®</sup></a>
       <ul class="nav-links">
         <li><a href="#studio">Live Studio</a></li>
-        <li><a href="#agents">Teams</a></li>
+        <li><a href="#agents">Architecture</a></li>
         <li><a href="#evaluations">Evaluations</a></li>
         <li><a href="#memory">Memory</a></li>
       </ul>
@@ -416,10 +590,10 @@ INDEX_HTML = r"""<!doctype html>
     <div class="hero-overlay"></div>
     <div class="hero-content">
       <div class="hero-status fade-rise delay-0" id="status-badges">
-        <span class="status-pill"><span class="dot-live"></span> Initializing multi-agent runtime…</span>
+        <span class="status-pill"><span class="dot pulse"></span> Initializing runtime…</span>
       </div>
       <h1 class="fade-rise delay-0">
-        Orchestrate <em>autonomous</em> agent teams in real time
+        Orchestrate <em>autonomous</em> agent teams with clarity
       </h1>
       <p class="fade-rise delay-200">
         Watch specialized AI teams plan, delegate, verify facts, recall memory, and pause
@@ -431,128 +605,128 @@ INDEX_HTML = r"""<!doctype html>
     </div>
   </section>
 
-  <!-- Interactive Multi-Agent Command Studio -->
-  <section class="section" id="studio">
+  <!-- Unified Multi-Agent Studio Workbench -->
+  <section class="section section-studio" id="studio">
     <div class="section-header">
       <div>
         <div class="eyebrow">Multi-Agent Command Center</div>
         <h2 class="section-title">Live streaming orchestration</h2>
       </div>
       <p class="section-sub">
-        Select any team to watch sub-agent handoffs, tool calls, memory updates, and
-        human-in-the-loop approvals unfold live.
+        Pick a team below to watch handoffs, tool calls, memory updates, and human approvals unfold side by side.
       </p>
     </div>
 
-    <!-- Team Selector Tabs -->
-    <div class="team-tabs" id="team-tabs">
-      <button class="tab-btn active" data-wf="music_store" onclick="selectWorkflow('music_store')">
-        Music Store Team <span class="tab-badge">Multi-Agent</span>
-      </button>
-      <button class="tab-btn" data-wf="research" onclick="selectWorkflow('research')">
-        Deep Research Team <span class="tab-badge">Parallel</span>
-      </button>
-      <button class="tab-btn" data-wf="deep_agent" onclick="selectWorkflow('deep_agent')">
-        Deep Agent Studio <span class="tab-badge">Skills + HITL</span>
-      </button>
-      <button class="tab-btn" data-wf="email" onclick="selectWorkflow('email')">
-        Email Triage Team <span class="tab-badge">Memory + HITL</span>
-      </button>
-      <button class="tab-btn" data-wf="rag" onclick="selectWorkflow('rag')">
-        Self-Corrective RAG <span class="tab-badge">Verified</span>
-      </button>
-      <button class="tab-btn" data-wf="assistant" onclick="selectWorkflow('assistant')">
-        101 Assistant <span class="tab-badge">Tools</span>
-      </button>
-    </div>
+    <!-- Balanced 6-Column Team Rail -->
+    <div class="team-rail" id="team-rail"></div>
 
-    <!-- Pipeline Progress Strip -->
-    <div class="pipeline-strip" id="pipeline-strip"></div>
+    <!-- Clean Human-Readable Architectural Stepper -->
+    <div class="stepper" id="stepper"></div>
 
-    <!-- Composer -->
-    <div class="composer">
-      <div class="composer-head">
-        <div>
-          <h3 id="wf-title">Music Store Support Team</h3>
-          <p class="composer-desc" id="wf-desc">Account verification → Memory recall → Supervisor routes to Catalog & Invoice specialists → Memory update.</p>
-        </div>
-        <span class="status-pill" id="stream-badge">Idle</span>
-      </div>
-
-      <div class="presets" id="preset-chips"></div>
-
-      <!-- Dynamic Inputs -->
-      <div id="input-standard">
-        <label class="field-label" for="wf-prompt" id="wf-prompt-label">Message / Task</label>
-        <textarea id="wf-prompt" placeholder="Describe what the multi-agent team should do..."></textarea>
-      </div>
-
-      <div id="input-email" style="display:none;">
-        <div class="field-grid">
-          <div>
-            <label class="field-label" for="em-author">From</label>
-            <input id="em-author" value="alice@company.com" />
+    <!-- Unified Side-by-Side Workbench -->
+    <div class="workbench">
+      <!-- Left: Composer + Live Timeline -->
+      <div class="wb-left">
+        <div class="composer-pane">
+          <div class="composer-head">
+            <h3 class="composer-title" id="wf-title">Music Store Support Team</h3>
+            <span class="status-pill" id="stream-badge"><span class="dot"></span> Idle</span>
           </div>
-          <div>
-            <label class="field-label" for="em-subject">Subject</label>
-            <input id="em-subject" value="Can we meet tomorrow at 2 PM?" />
+          <p class="composer-desc" id="wf-desc">Account verification → Memory recall → Supervisor routes to Catalog &amp; Invoice specialists → Memory update.</p>
+
+          <div class="presets" id="preset-chips"></div>
+
+          <div id="input-standard">
+            <label class="field-label" for="wf-prompt">Task or Message</label>
+            <textarea id="wf-prompt" placeholder="Describe what the team should do..."></textarea>
+          </div>
+
+          <div id="input-email" style="display:none;">
+            <div class="field-grid">
+              <div>
+                <label class="field-label" for="em-author">Sender</label>
+                <input id="em-author" value="alice@company.com" />
+              </div>
+              <div>
+                <label class="field-label" for="em-subject">Subject</label>
+                <input id="em-subject" value="Can we meet tomorrow at 2 PM?" />
+              </div>
+            </div>
+            <label class="field-label" for="em-body">Email Thread</label>
+            <textarea id="em-body">Hi, are you free tomorrow at 2 PM for a 30-minute API review?</textarea>
+          </div>
+
+          <div class="composer-actions">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button class="pill-btn pill-btn-sm" id="run-btn" onclick="startWorkflow()">Run Flow</button>
+              <button class="pill-btn pill-btn-xs pill-btn-outline" onclick="clearStudio()">Reset</button>
+            </div>
+            <span class="kbd-hint">Ctrl / ⌘ + Enter</span>
           </div>
         </div>
-        <label class="field-label" for="em-body">Email Thread</label>
-        <textarea id="em-body">Hi, are you free tomorrow at 2 PM for a 30-minute API review?</textarea>
-      </div>
 
-      <div class="composer-actions">
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button class="pill-btn pill-btn-sm" id="run-btn" onclick="startWorkflow()">Run Multi-Agent Flow</button>
-          <button class="pill-btn pill-btn-sm pill-btn-outline" onclick="clearStudio()">Reset Thread</button>
-        </div>
-        <div class="run-meta">
-          <span id="thread-label">Thread: new session</span>
-          <span id="timer-label"></span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Live Timeline + Output & HITL Controls -->
-    <div class="studio-grid">
-      <div class="card-box">
-        <div class="card-box-head">
-          <h4>Live Activity Timeline</h4>
-          <span class="status-pill" id="step-counter">0 steps</span>
-        </div>
-        <div class="timeline" id="timeline">
-          <div class="timeline-empty">
-            Pick a preset or enter a task above and click <b>Run Multi-Agent Flow</b>.<br/>
-            Every node transition, handoff, tool call, and memory update streams here live.
+        <div class="timeline-pane">
+          <div class="pane-subhead">
+            <span class="lbl">Activity Timeline</span>
+            <span class="status-pill" id="step-counter" style="padding:3px 10px;font-size:11px;">0 steps</span>
+          </div>
+          <div class="timeline empty" id="timeline">
+            <div class="timeline-empty">
+              Every node transition, sub-agent handoff, tool call, and memory write streams here in real time.
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="card-box">
-        <div class="card-box-head">
-          <h4>Agent Output &amp; Approval</h4>
-          <button class="pill-btn pill-btn-xs pill-btn-outline" onclick="copyOutput()">Copy</button>
+      <!-- Right: HITL Approval Sheet + Synthesized Response -->
+      <div class="wb-right">
+        <div class="output-head">
+          <div class="output-head-left">
+            <h4>Response</h4>
+            <span class="status-pill" id="timer-pill" style="display:none;padding:3px 10px;font-size:11px;"></span>
+          </div>
+          <div class="output-tools">
+            <button class="pill-btn pill-btn-xs pill-btn-outline" id="toggle-raw-btn" onclick="toggleRaw()">Raw</button>
+            <button class="pill-btn pill-btn-xs pill-btn-outline" id="copy-btn" onclick="copyOutput()">Copy</button>
+          </div>
         </div>
 
-        <!-- Human-in-the-Loop Approval Gate -->
-        <div class="hitl-panel" id="hitl-panel">
-          <div class="hitl-title">Paused — Human Approval Required</div>
-          <div class="hitl-prompt" id="hitl-prompt"></div>
-          <label class="field-label" for="hitl-input">Your reply / edited JSON or content</label>
-          <textarea id="hitl-input" placeholder="Enter your answer, edited content, or rejection note..."></textarea>
-          <div class="hitl-btns" id="hitl-btns"></div>
+        <div class="output-scroll">
+          <!-- Human-in-the-Loop Approval Gate -->
+          <div class="hitl-panel" id="hitl-panel">
+            <div class="hitl-head">
+              <span class="hitl-title">Paused — Human Approval Required</span>
+            </div>
+            <div class="hitl-prompt" id="hitl-prompt"></div>
+            <label class="field-label" for="hitl-input">Your reply or edited payload</label>
+            <textarea id="hitl-input" placeholder="Provide your response, edited content, or rejection note..."></textarea>
+            <div class="hitl-btns" id="hitl-btns"></div>
+          </div>
+
+          <div class="output-body" id="output-body">
+            <div class="output-empty">
+              <h5>Ready when you are</h5>
+              <div class="guide-steps">
+                <span>1. Select a team</span>
+                <span>2. Choose a scenario</span>
+                <span>3. Watch live handoffs</span>
+              </div>
+            </div>
+          </div>
+          <pre class="raw-pre" id="output-raw" style="display:none;"></pre>
         </div>
 
-        <div class="output-body" id="output-body">No output yet. Run any team to see synthesized results here.</div>
+        <div class="wb-footer">
+          <div class="threads-bar" id="threads-bar">
+            <span class="session-meta">No runs in this session yet.</span>
+          </div>
+          <span class="session-meta" id="thread-label">new session</span>
+        </div>
       </div>
     </div>
-
-    <!-- Recent Session Threads -->
-    <div class="threads-bar" id="threads-bar"></div>
   </section>
 
-  <!-- Registered Graphs Directory -->
+  <!-- Numbered Editorial Architectural Directory -->
   <section class="section" id="agents">
     <div class="section-header">
       <div>
@@ -560,58 +734,98 @@ INDEX_HTML = r"""<!doctype html>
         <h2 class="section-title">Ten orchestrated graphs</h2>
       </div>
       <p class="section-sub">
-        All diagrams from <code>langgraph-101/images</code> compiled and served through
+        Every diagram from <code>langgraph-101/images</code> compiled and served through
         both this studio and <code>langgraph dev</code>.
       </p>
     </div>
-    <ul class="graphs-grid" id="graph-list"></ul>
+    <div class="index-grid" id="graph-list"></div>
   </section>
 
-  <!-- Search, Evaluations & Memory -->
+  <!-- Evaluations, Search & Memory -->
   <section class="section" id="evaluations">
     <div class="section-header">
       <div>
-        <div class="eyebrow">Tools &amp; Quality Assurance</div>
+        <div class="eyebrow">Quality Assurance &amp; Retrieval</div>
         <h2 class="section-title">Search, evaluations &amp; memory</h2>
       </div>
       <p class="section-sub">
-        Zero-key retrieval, automated experiment scoring saved to <code>eval_results.json</code>,
-        and live cross-agent memory stores.
+        Live model accuracy scores from <code>eval_results.json</code>, zero-key web retrieval, and persistent memory across threads.
       </p>
     </div>
 
-    <div class="workspace-grid">
+    <!-- 3-Up KPI Strip -->
+    <div class="kpi-grid" id="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Evaluation Accuracy</div>
+        <div class="kpi-value" id="kpi-score">—</div>
+        <div class="kpi-sub" id="kpi-mode">Loading latest results…</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Checks Passed</div>
+        <div class="kpi-value" id="kpi-passed">—</div>
+        <div class="kpi-sub">Email triage &amp; grounded RAG</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Active Engine</div>
+        <div class="kpi-value" id="kpi-model" style="font-size:32px;">—</div>
+        <div class="kpi-sub" id="kpi-search">Zero-key search ready</div>
+      </div>
+    </div>
+
+    <div class="aux-grid">
+      <!-- Free Web Search -->
       <article class="panel">
         <div class="eyebrow">Zero-Key Retrieval</div>
         <h3>Free Web Search</h3>
-        <p>DuckDuckGo HTML + Instant Answer + docs + Wikipedia fallback (auto-upgrades to Tavily if keyed).</p>
-        <input id="search-q" value="LangGraph multi-agent workflows" placeholder="Search the web..." />
-        <div><button class="pill-btn pill-btn-sm" onclick="runQuickSearch()">Search Now</button></div>
-        <pre class="code-out" id="search-out">Ready.</pre>
+        <p>DuckDuckGo HTML, Instant Answer API, docs fallback, and Wikipedia—no API key required.</p>
+        <div class="search-row">
+          <input id="search-q" value="LangGraph multi-agent workflows" placeholder="Search the web..." />
+          <button class="pill-btn pill-btn-sm" onclick="runQuickSearch()">Search</button>
+        </div>
+        <div class="result-list" id="search-results">
+          <div class="result-card">
+            <p style="margin-bottom:8px;">Search across DuckDuckGo, Instant Answer, curated docs, and Wikipedia with zero API key.</p>
+            <div class="presets" style="margin-bottom:0;">
+              <button class="preset-chip" onclick="document.getElementById('search-q').value='LangGraph multi-agent workflows';runQuickSearch()">LangGraph workflows</button>
+              <button class="preset-chip" onclick="document.getElementById('search-q').value='Deep Agents harness';runQuickSearch()">Deep Agents</button>
+              <button class="preset-chip" onclick="document.getElementById('search-q').value='Self-Corrective RAG';runQuickSearch()">Corrective RAG</button>
+            </div>
+          </div>
+        </div>
       </article>
 
+      <!-- Automated Evaluations -->
       <article class="panel">
-        <div class="eyebrow">Automated Pipeline</div>
-        <h3>Experiment Evaluations</h3>
-        <p>Validate graph wiring offline or run live Gemini scoring across Email Triage &amp; Corrective RAG.</p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button class="pill-btn pill-btn-sm" onclick="runEval(true)">Dry-Run Check</button>
-          <button class="pill-btn pill-btn-sm pill-btn-outline" onclick="runEval(false)">Run Live Evals</button>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div class="eyebrow">Automated Pipeline</div>
+            <h3>Experiment Evaluations</h3>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="pill-btn pill-btn-xs pill-btn-outline" onclick="runEval(true)">Dry-Run</button>
+            <button class="pill-btn pill-btn-xs" onclick="runEval(false)">Run Live</button>
+          </div>
         </div>
-        <pre class="code-out" id="eval-out">Ready.</pre>
+        <p>Verify wiring offline or score live responses with your active model.</p>
+        <div class="result-list" id="eval-results"></div>
       </article>
     </div>
 
+    <!-- Cross-Agent Memory Cards -->
     <article class="panel" id="memory" style="margin-top:22px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
         <div>
           <div class="eyebrow">Persistent Cross-Thread Store</div>
           <h3>Saved Multi-Agent Memory</h3>
-          <p>Email JSON notes, Music Store customer preference profiles, and Deep Agent <code>/memories/</code> store entries.</p>
+          <p>Human-readable memories recalled by Email Triage, Music Store, and Deep Agent runs.</p>
         </div>
-        <button class="pill-btn pill-btn-sm pill-btn-outline" onclick="loadMemory()">Refresh Memory</button>
+        <div style="display:flex;gap:8px;">
+          <button class="pill-btn pill-btn-xs pill-btn-outline" onclick="loadMemory()">Refresh</button>
+          <button class="pill-btn pill-btn-xs pill-btn-outline" onclick="toggleMemRaw()">JSON</button>
+        </div>
       </div>
-      <pre class="code-out" id="mem-out">No memories saved yet.</pre>
+      <div class="memory-grid" id="mem-cards"></div>
+      <pre class="raw-pre" id="mem-raw" style="display:none;max-height:220px;overflow:auto;"></pre>
     </article>
   </section>
 
@@ -626,93 +840,192 @@ INDEX_HTML = r"""<!doctype html>
     let pendingInterrupt = null;
     let isRunning = false;
     let stepCount = 0;
+    let rawOutputText = '';
+    let showRaw = false;
+
+    const GRAPH_TO_WF = {
+      'Music Store Supervisor with Memory and Verification': 'music_store',
+      'Music Store Supervisor with Verification': 'music_store',
+      'Music Store Supervisor': 'music_store',
+      'Research Agent': 'research',
+      'Deep Agent': 'deep_agent',
+      'Email Agent': 'email',
+      'Self-Corrective RAG Agent': 'rag',
+      '101 Weather Agent': 'assistant',
+    };
 
     const PRESETS = {
       music_store: [
-        { label: 'Verified Customer #1 (Full Team)', text: 'Hi, my customer ID is 1. Show my most recent invoice and recommend rock albums by AC/DC. I love classic rock.' },
-        { label: 'Demo Verification HITL Gate', text: 'I want to check my past invoices and get jazz recommendations.' },
-        { label: 'Catalog Query (Queen)', text: 'Customer email is luisg@embraer.com.br. What albums do you have by Queen?' },
+        { label: 'Verified #1 (Full Team)', text: 'Hi, my customer ID is 1. Show my most recent invoice and recommend rock albums by AC/DC. I love classic rock.' },
+        { label: 'Trigger HITL Gate', text: 'I want to check my past invoices and get jazz recommendations.' },
+        { label: 'Queen Catalog', text: 'Customer email is luisg@embraer.com.br. What albums do you have by Queen?' },
       ],
       research: [
-        { label: 'LangGraph Multi-Agent Brief', text: 'Research what LangGraph is used for, its core components, and multi-agent patterns. Write a concise structured report with sources.' },
-        { label: 'Vague Prompt (Triggers Clarifier HITL)', text: 'Compare the best AI agent frameworks.' },
+        { label: 'LangGraph Report', text: 'Research what LangGraph is used for, its core components, and multi-agent patterns. Write a concise structured report with sources.' },
+        { label: 'Trigger Clarifier HITL', text: 'Compare AI agent frameworks.' },
       ],
       deep_agent: [
-        { label: 'LinkedIn Post (Skill + Write HITL)', text: 'Use the linkedin-post skill to write a sharp LinkedIn post about why context engineering beats giant prompts in AI agents. Save it to /final_report.md.' },
-        { label: 'Twitter/X Thread Skill', text: 'Use the twitter-post skill to draft a 4-tweet thread explaining multi-agent supervisor architectures.' },
+        { label: 'LinkedIn Skill + HITL', text: 'Use the linkedin-post skill to write a sharp LinkedIn post about why context engineering beats giant prompts in AI agents. Save it to /final_report.md.' },
+        { label: 'Twitter/X Thread', text: 'Use the twitter-post skill to draft a 4-tweet thread explaining multi-agent supervisor architectures.' },
       ],
       email: [
-        { label: 'Meeting Request (Respond + Memory)', author: 'alice@company.com', subject: 'Can we meet tomorrow at 2 PM?', body: 'Hi, are you free tomorrow at 2 PM for a 30-minute API review?' },
-        { label: 'HR Reminder (Triggers Notify HITL)', author: 'hr@company.com', subject: 'Reminder: Benefits enrollment closes Friday', body: 'FYI, please review your benefits portal before Friday 5 PM.' },
-        { label: 'Promo Spam (Ignore)', author: 'deals@promo.example', subject: '50% OFF limited flash sale!', body: 'Click now for huge discounts.' },
+        { label: 'Meeting (Respond)', author: 'alice@company.com', subject: 'Can we meet tomorrow at 2 PM?', body: 'Hi, are you free tomorrow at 2 PM for a 30-minute API review?' },
+        { label: 'HR Notice (HITL)', author: 'hr@company.com', subject: 'Reminder: Benefits enrollment closes Friday', body: 'FYI, please review your benefits portal before Friday 5 PM.' },
+        { label: 'Promo (Ignore)', author: 'deals@promo.example', subject: '50% OFF limited flash sale!', body: 'Click now for huge discounts.' },
       ],
       rag: [
-        { label: 'Grounded LangGraph Query', text: 'What is LangGraph used for?' },
-        { label: 'Deep Agents Query', text: 'What features does Deep Agents provide?' },
+        { label: 'LangGraph Overview', text: 'What is LangGraph used for?' },
+        { label: 'Deep Agents', text: 'What features does Deep Agents provide?' },
       ],
       assistant: [
-        { label: 'Tokyo Weather + Sci-Fi', text: 'What is the weather in Tokyo (35.6762, 139.6503) and recommend a sci-fi movie for Alice?' },
-        { label: 'London Weather + Comedy', text: 'Check London weather (51.5074, -0.1278) and suggest a comedy for Bob.' },
+        { label: 'Tokyo + Sci-Fi', text: 'What is the weather in Tokyo (35.6762, 139.6503) and recommend a sci-fi movie for Alice?' },
+        { label: 'London + Comedy', text: 'Check London weather (51.5074, -0.1278) and suggest a comedy for Bob.' },
       ],
     };
+
+    const esc = (s) => String(s ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
     window.addEventListener('scroll', () => {
       document.getElementById('nav-shell').classList.toggle('scrolled', window.scrollY > 40);
     }, { passive: true });
 
-    const esc = (s) => String(s || '')
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        const tag = document.activeElement?.id;
+        if (['wf-prompt', 'em-body', 'em-subject', 'em-author'].includes(tag)) {
+          e.preventDefault();
+          startWorkflow();
+        }
+      }
+    });
 
-    function renderMarkdownLite(raw) {
-      let html = esc(raw || '');
-      html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
-      html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
-      html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
-      html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-      html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
-      html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    /* Rich Lightweight Markdown Renderer */
+    function renderMarkdown(raw) {
+      const text = String(raw || '').trim();
+      if (!text) return '';
+      const blocks = [];
+      let work = text.replace(/```([\s\S]*?)```/g, (_, code) => {
+        const idx = blocks.length;
+        blocks.push(`<pre><code>${esc(code.replace(/^\w+\n/, ''))}</code></pre>`);
+        return `\u0000BLOCK${idx}\u0000`;
+      });
+
+      const fmtInline = (s) => esc(s)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+
+      const lines = work.split('\n');
+      let html = '';
+      let listType = null;
+      const closeList = () => { if (listType) { html += `</${listType}>`; listType = null; } };
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) { closeList(); continue; }
+        const blockMatch = line.match(/^\u0000BLOCK(\d+)\u0000$/);
+        if (blockMatch) { closeList(); html += blocks[Number(blockMatch[1])]; continue; }
+        if (line.startsWith('### ')) { closeList(); html += `<h3>${fmtInline(line.slice(4))}</h3>`; continue; }
+        if (line.startsWith('## ')) { closeList(); html += `<h2>${fmtInline(line.slice(3))}</h2>`; continue; }
+        if (line.startsWith('# ')) { closeList(); html += `<h1>${fmtInline(line.slice(2))}</h1>`; continue; }
+        if (/^[-*]\s+/.test(line)) {
+          if (listType !== 'ul') { closeList(); html += '<ul>'; listType = 'ul'; }
+          html += `<li>${fmtInline(line.replace(/^[-*]\s+/, ''))}</li>`;
+          continue;
+        }
+        if (/^\d+\.\s+/.test(line)) {
+          if (listType !== 'ol') { closeList(); html += '<ol>'; listType = 'ol'; }
+          html += `<li>${fmtInline(line.replace(/^\d+\.\s+/, ''))}</li>`;
+          continue;
+        }
+        closeList();
+        html += `<p>${fmtInline(line)}</p>`;
+      }
+      closeList();
       return html;
     }
 
     async function loadStatus() {
       const r = await fetch('/api/status').then(x => x.json());
       WORKFLOWS = r.workflows || {};
-      const cls = r.provider.provider === 'unconfigured' ? 'warn' : 'ok';
+      const prov = r.provider || {};
+      const cls = prov.provider === 'unconfigured' ? 'warn' : 'ok';
       document.getElementById('status-badges').innerHTML =
-        `<span class="status-pill ${cls}"><span class="dot-live"></span> LLM · ${r.provider.provider} (${r.provider.model})</span>` +
-        `<span class="status-pill ok">Search · ${r.provider.search_backend}</span>` +
+        `<span class="status-pill ${cls}"><span class="dot pulse"></span> ${esc(prov.provider)} · ${esc(prov.model)}</span>` +
+        `<span class="status-pill ok">${esc(prov.search_backend)}</span>` +
         `<span class="status-pill">10 Graphs · Live SSE + HITL</span>`;
-      document.getElementById('graph-list').innerHTML = Object.entries(r.graphs)
-        .map(([name, path]) => `
-          <li class="graph-item">
-            <div class="graph-item-name">${esc(name)}</div>
-            <div class="graph-item-path">${esc(path)}</div>
-          </li>
-        `).join('');
+
+      document.getElementById('kpi-model').textContent = prov.model || prov.provider || '—';
+      document.getElementById('kpi-search').textContent = prov.search_backend || 'Zero-key search';
+
+      // Build balanced 6-column team rail
+      const rail = document.getElementById('team-rail');
+      rail.innerHTML = Object.entries(WORKFLOWS).map(([key, meta]) => `
+        <button class="rail-item ${key === activeWf ? 'active' : ''}" data-wf="${esc(key)}" onclick="selectWorkflow('${esc(key)}')">
+          <div class="rail-top">
+            <span class="rail-num">${esc(meta.index || '•')}</span>
+            <span class="rail-tag">${esc(meta.tag || meta.kind)}</span>
+          </div>
+          <div class="rail-name">${esc(meta.short_label || meta.label)}</div>
+        </button>
+      `).join('');
+
+      // Build numbered 01-10 architectural index
+      document.getElementById('graph-list').innerHTML = Object.entries(r.graphs || {})
+        .map(([name, path], i) => {
+          const num = String(i + 1).padStart(2, '0');
+          const wf = GRAPH_TO_WF[name];
+          const action = wf
+            ? `<button class="index-action" onclick="jumpToWorkflow('${wf}')">Launch →</button>`
+            : `<span style="font-size:11px;color:var(--subtle);">Studio</span>`;
+          return `
+            <div class="index-row">
+              <div class="index-num">${num}</div>
+              <div>
+                <div class="index-name">${esc(name)}</div>
+                <div class="index-path">${esc(path).replace(/\//g, '/<wbr>')}</div>
+              </div>
+              <div>${action}</div>
+            </div>
+          `;
+        }).join('');
+
       selectWorkflow(activeWf);
       refreshThreads();
     }
 
-    function renderPipeline(wf, activeNode = '', status = '') {
-      const meta = WORKFLOWS[wf];
-      const strip = document.getElementById('pipeline-strip');
-      if (!meta || !meta.pipeline) { strip.innerHTML = ''; return; }
-      strip.innerHTML = meta.pipeline.map((stage, i) => {
-        const match = activeNode && stage.toLowerCase().includes(activeNode.toLowerCase().split('_')[0]);
-        let cls = 'pipe-node';
-        if (match && status === 'paused') cls += ' paused';
-        else if (match) cls += ' done';
-        return `<span class="${cls}">${esc(stage)}</span>` + (i < meta.pipeline.length - 1 ? `<span class="pipe-arrow">→</span>` : '');
+    function jumpToWorkflow(wf) {
+      selectWorkflow(wf);
+      document.getElementById('studio').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function renderStepper(wf, activeNode = '', status = '') {
+      const meta = WORKFLOWS[wf] || {};
+      const stages = meta.pipeline || [];
+      const keys = meta.pipeline_keys || [];
+      const el = document.getElementById('stepper');
+      el.innerHTML = stages.map((label, i) => {
+        const key = (keys[i] || label).toLowerCase();
+        const nodeLc = (activeNode || '').toLowerCase();
+        let cls = 'step-stage';
+        if (nodeLc && (nodeLc.includes(key) || key.includes(nodeLc.split('_')[0]))) {
+          cls += status === 'paused' ? ' paused' : (status === 'running' ? ' active' : ' done');
+        }
+        const badge = String(i + 1).padStart(2, '0');
+        return `<div class="${cls}"><span class="s-dot">${badge}</span><span>${esc(label)}</span></div>` +
+          (i < stages.length - 1 ? `<div class="step-line"></div>` : '');
       }).join('');
     }
 
     function selectWorkflow(wf) {
       activeWf = wf;
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.wf === wf));
+      document.querySelectorAll('.rail-item').forEach(b => b.classList.toggle('active', b.dataset.wf === wf));
       const meta = WORKFLOWS[wf] || {};
       document.getElementById('wf-title').textContent = meta.label || wf;
       document.getElementById('wf-desc').textContent = meta.description || '';
-      renderPipeline(wf);
+      renderStepper(wf);
 
       const isEmail = wf === 'email';
       document.getElementById('input-email').style.display = isEmail ? 'block' : 'none';
@@ -738,33 +1051,60 @@ INDEX_HTML = r"""<!doctype html>
       }
     }
 
+    function setBadge(label, cls = '', pulse = false) {
+      const b = document.getElementById('stream-badge');
+      b.className = `status-pill ${cls}`.trim();
+      b.innerHTML = `<span class="dot ${pulse ? 'pulse' : ''}"></span> ${esc(label)}`;
+    }
+
+    function setOutput(text) {
+      rawOutputText = text || '';
+      const body = document.getElementById('output-body');
+      const raw = document.getElementById('output-raw');
+      if (!rawOutputText) {
+        body.innerHTML = `<div class="output-empty"><h5>Ready when you are</h5><div class="guide-steps"><span>1. Select a team</span><span>2. Choose a scenario</span><span>3. Watch live handoffs</span></div></div>`;
+        raw.textContent = '';
+        return;
+      }
+      body.innerHTML = renderMarkdown(rawOutputText);
+      raw.textContent = rawOutputText;
+    }
+
+    function toggleRaw() {
+      showRaw = !showRaw;
+      document.getElementById('output-body').style.display = showRaw ? 'none' : 'block';
+      document.getElementById('output-raw').style.display = showRaw ? 'block' : 'none';
+      document.getElementById('toggle-raw-btn').textContent = showRaw ? 'Formatted' : 'Raw';
+    }
+
     function clearStudio() {
       currentThreadId = null;
       stepCount = 0;
       pendingInterrupt = null;
-      document.getElementById('thread-label').textContent = 'Thread: new session';
-      document.getElementById('timer-label').textContent = '';
+      document.getElementById('thread-label').textContent = 'new session';
+      document.getElementById('timer-pill').style.display = 'none';
       document.getElementById('step-counter').textContent = '0 steps';
-      document.getElementById('stream-badge').textContent = 'Idle';
-      document.getElementById('stream-badge').className = 'status-pill';
-      document.getElementById('timeline').innerHTML = '<div class="timeline-empty">Ready for a new multi-agent run.</div>';
-      document.getElementById('output-body').textContent = 'No output yet.';
+      setBadge('Idle');
+      const tl = document.getElementById('timeline');
+      tl.classList.add('empty');
+      tl.innerHTML = '<div class="timeline-empty">Every node transition, sub-agent handoff, tool call, and memory write streams here in real time.</div>';
+      setOutput('');
+      renderStepper(activeWf);
       hideHitl();
-    }
-
-    function setRunning(flag, label = 'Streaming…', pillCls = 'status-pill ok') {
-      isRunning = flag;
-      document.getElementById('run-btn').disabled = flag;
-      const badge = document.getElementById('stream-badge');
-      badge.textContent = label;
-      badge.className = pillCls;
     }
 
     function appendStep(step) {
       const tl = document.getElementById('timeline');
-      if (stepCount === 0) tl.innerHTML = '';
+      if (stepCount === 0) { tl.innerHTML = ''; tl.classList.remove('empty'); }
       stepCount += 1;
       document.getElementById('step-counter').textContent = `${stepCount} step${stepCount === 1 ? '' : 's'}`;
+
+      const detailText = String(step.detail || '').trim();
+      const shortDetail = detailText.length > 180 ? detailText.slice(0, 180) + '…' : detailText;
+      const detailHtml = detailText.length > 180
+        ? `<pre class="step-detail">${esc(shortDetail)}</pre><details class="step-details-toggle"><summary>Show full detail</summary><pre class="step-detail" style="margin-top:4px;">${esc(detailText)}</pre></details>`
+        : `<pre class="step-detail">${esc(detailText)}</pre>`;
+
       const div = document.createElement('div');
       div.className = `step-item kind-${step.kind || 'agent'}`;
       div.innerHTML = `
@@ -773,38 +1113,31 @@ INDEX_HTML = r"""<!doctype html>
           <span class="step-time">${step.elapsed_ms != null ? step.elapsed_ms + ' ms' : ''}</span>
         </div>
         <div class="step-role">${esc(step.agent_role)}</div>
-        <pre class="step-detail">${esc(step.detail)}</pre>
+        ${detailHtml}
       `;
       tl.appendChild(div);
       tl.scrollTop = tl.scrollHeight;
-      renderPipeline(activeWf, step.node, step.status);
+      renderStepper(activeWf, step.node, step.status);
     }
 
     function showHitl(intr) {
       pendingInterrupt = intr;
-      const panel = document.getElementById('hitl-panel');
       document.getElementById('hitl-prompt').textContent = intr.prompt || 'Approval required to continue.';
       const input = document.getElementById('hitl-input');
-      if (intr.action_requests && intr.action_requests[0] && intr.action_requests[0].args) {
-        input.value = JSON.stringify(intr.action_requests[0].args, null, 2);
-      } else {
-        input.value = '';
-      }
+      input.value = (intr.action_requests && intr.action_requests[0] && intr.action_requests[0].args)
+        ? JSON.stringify(intr.action_requests[0].args, null, 2)
+        : '';
       const btns = document.getElementById('hitl-btns');
-      if (intr.hitl_mode === 'decision') {
-        btns.innerHTML = `
-          <button class="pill-btn pill-btn-sm" onclick="resumeHitl('approve')">Approve Action</button>
-          <button class="pill-btn pill-btn-sm pill-btn-outline" onclick="resumeHitl('edit')">Edit &amp; Execute</button>
-          <button class="pill-btn pill-btn-sm pill-btn-danger" onclick="resumeHitl('reject')">Reject</button>
-        `;
-      } else {
-        btns.innerHTML = `
-          <button class="pill-btn pill-btn-sm" onclick="resumeHitl('reply')">Send Reply &amp; Continue</button>
-          <button class="pill-btn pill-btn-sm pill-btn-outline" onclick="resumeHitl('skip')">Skip / Close</button>
-        `;
-      }
-      panel.classList.add('visible');
-      setRunning(false, 'Paused — HITL', 'status-pill warn');
+      btns.innerHTML = intr.hitl_mode === 'decision'
+        ? `<button class="pill-btn pill-btn-xs" onclick="resumeHitl('approve')">Approve</button>
+           <button class="pill-btn pill-btn-xs pill-btn-outline" onclick="resumeHitl('edit')">Edit &amp; Execute</button>
+           <button class="pill-btn pill-btn-xs pill-btn-danger" onclick="resumeHitl('reject')">Reject</button>`
+        : `<button class="pill-btn pill-btn-xs" onclick="resumeHitl('reply')">Send Reply &amp; Continue</button>
+           <button class="pill-btn pill-btn-xs pill-btn-outline" onclick="resumeHitl('skip')">Skip / Close</button>`;
+      document.getElementById('hitl-panel').classList.add('visible');
+      isRunning = false;
+      document.getElementById('run-btn').disabled = false;
+      setBadge('Awaiting Approval', 'warn', true);
     }
 
     function hideHitl() {
@@ -813,20 +1146,18 @@ INDEX_HTML = r"""<!doctype html>
     }
 
     async function consumeSSE(url, payload) {
-      setRunning(true, 'Streaming…', 'status-pill ok');
+      isRunning = true;
+      document.getElementById('run-btn').disabled = true;
+      setBadge('Streaming…', 'info', true);
       try {
         const resp = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
-        if (!resp.ok || !resp.body) {
-          throw new Error(`HTTP ${resp.status}: ${await resp.text()}`);
-        }
+        if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}: ${await resp.text()}`);
         const reader = resp.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
-
         while (true) {
           const { value, done } = await reader.read();
           if (done) break;
@@ -835,62 +1166,60 @@ INDEX_HTML = r"""<!doctype html>
           buffer = frames.pop() || '';
           for (const frame of frames) {
             if (!frame.trim()) continue;
-            let ev = 'message';
-            let dataStr = '';
+            let ev = 'message', dataStr = '';
             for (const line of frame.split('\n')) {
               if (line.startsWith('event:')) ev = line.slice(6).trim();
               else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
             }
             if (!dataStr) continue;
-            let data;
-            try { data = JSON.parse(dataStr); } catch { continue; }
-            handleSSEEvent(ev, data);
+            try { handleSSE(ev, JSON.parse(dataStr)); } catch {}
           }
         }
       } catch (err) {
         appendStep({ title: 'Stream Error', agent_role: 'System', kind: 'hitl', detail: String(err), status: 'paused' });
-        setRunning(false, 'Error', 'status-pill warn');
+        setBadge('Error', 'err');
       } finally {
+        isRunning = false;
+        document.getElementById('run-btn').disabled = false;
         refreshThreads();
         loadMemory();
       }
     }
 
-    function handleSSEEvent(ev, data) {
+    function handleSSE(ev, data) {
       if (ev === 'start') {
         currentThreadId = data.thread_id;
-        document.getElementById('thread-label').textContent = `Thread: ${currentThreadId}`;
+        document.getElementById('thread-label').textContent = currentThreadId;
         if (!data.is_resume) {
           stepCount = 0;
-          document.getElementById('timeline').innerHTML = '';
-          document.getElementById('output-body').textContent = 'Agents are collaborating…';
+          const tl = document.getElementById('timeline');
+          tl.innerHTML = ''; tl.classList.remove('empty');
+          setOutput('Agents are collaborating…');
+          document.getElementById('timer-pill').style.display = 'none';
           hideHitl();
         }
       } else if (ev === 'step') {
         appendStep(data);
       } else if (ev === 'output') {
-        document.getElementById('output-body').innerHTML = renderMarkdownLite(data.text || '');
+        setOutput(data.text || '');
       } else if (ev === 'interrupt') {
         showHitl(data);
       } else if (ev === 'error') {
-        appendStep({ title: 'Agent Error', agent_role: 'Runtime', kind: 'hitl', detail: data.message, status: 'paused' });
-        setRunning(false, 'Error', 'status-pill warn');
+        appendStep({ title: 'Runtime Error', agent_role: 'System', kind: 'hitl', detail: data.message, status: 'paused' });
+        setBadge('Error', 'err');
       } else if (ev === 'done') {
-        document.getElementById('timer-label').textContent = `${data.total_ms} ms total`;
-        if (data.final_output) {
-          document.getElementById('output-body').innerHTML = renderMarkdownLite(data.final_output);
-        }
-        if (data.status === 'interrupted') {
-          setRunning(false, 'Paused — HITL', 'status-pill warn');
-        } else {
-          setRunning(false, 'Completed', 'status-pill ok');
-        }
+        const tp = document.getElementById('timer-pill');
+        tp.style.display = 'inline-flex';
+        tp.textContent = `${(data.total_ms / 1000).toFixed(1)}s`;
+        if (data.final_output) setOutput(data.final_output);
+        if (data.status === 'interrupted') setBadge('Awaiting Approval', 'warn', true);
+        else setBadge('Completed', 'ok');
       }
     }
 
     async function startWorkflow() {
       if (isRunning) return;
-      let payload = { thread_id: null };
+      const payload = { thread_id: null };
       if (activeWf === 'email') {
         payload.email_input = {
           author: document.getElementById('em-author').value,
@@ -907,19 +1236,22 @@ INDEX_HTML = r"""<!doctype html>
 
     async function resumeHitl(action) {
       if (!currentThreadId || isRunning) return;
-      const val = document.getElementById('hitl-input').value;
+      const value = document.getElementById('hitl-input').value;
       hideHitl();
-      await consumeSSE('/api/resume', { thread_id: currentThreadId, action, value: val });
+      await consumeSSE('/api/resume', { thread_id: currentThreadId, action, value });
     }
 
     async function refreshThreads() {
       const r = await fetch('/api/threads').then(x => x.json());
       const bar = document.getElementById('threads-bar');
-      if (!r.threads || !r.threads.length) { bar.innerHTML = ''; return; }
-      bar.innerHTML = r.threads.map(t => `
+      if (!r.threads || !r.threads.length) {
+        bar.innerHTML = '<span class="session-meta">No runs in this session yet.</span>';
+        return;
+      }
+      bar.innerHTML = r.threads.slice(0, 6).map(t => `
         <button class="thread-chip" onclick="openThread('${esc(t.thread_id)}')">
-          <span class="t-status ${esc(t.status)}"></span>
-          ${esc(t.label)} · ${t.steps_count} steps${t.has_interrupt ? ' (HITL)' : ''}
+          <span class="t-dot ${esc(t.status)}"></span>
+          ${esc(t.label)} · ${t.steps_count}
         </button>
       `).join('');
     }
@@ -929,46 +1261,122 @@ INDEX_HTML = r"""<!doctype html>
       if (t.error) return;
       selectWorkflow(t.workflow);
       currentThreadId = t.thread_id;
-      document.getElementById('thread-label').textContent = `Thread: ${tid}`;
+      document.getElementById('thread-label').textContent = tid;
       stepCount = 0;
-      document.getElementById('timeline').innerHTML = '';
+      const tl = document.getElementById('timeline');
+      tl.innerHTML = ''; tl.classList.remove('empty');
       (t.steps || []).forEach(appendStep);
-      document.getElementById('output-body').innerHTML = renderMarkdownLite(t.final_output || 'No output recorded.');
+      setOutput(t.final_output || '');
       if (t.pending_interrupt) showHitl(t.pending_interrupt);
-      else hideHitl();
+      else { hideHitl(); setBadge(t.status === 'completed' ? 'Completed' : t.status, t.status === 'completed' ? 'ok' : ''); }
     }
 
     function copyOutput() {
-      const txt = document.getElementById('output-body').innerText || '';
-      navigator.clipboard?.writeText(txt);
+      navigator.clipboard?.writeText(rawOutputText || '');
+      const btn = document.getElementById('copy-btn');
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
     }
 
     async function runQuickSearch() {
-      const el = document.getElementById('search-out');
-      el.textContent = 'Searching…';
+      const box = document.getElementById('search-results');
+      box.innerHTML = '<div class="result-card"><p>Searching…</p></div>';
       const r = await fetch('/api/search', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: document.getElementById('search-q').value }),
       }).then(x => x.json());
-      el.textContent = JSON.stringify(r, null, 2);
+      if (!r.results || !r.results.length) {
+        box.innerHTML = '<div class="result-card"><p>No results returned. Try a broader query.</p></div>';
+        return;
+      }
+      box.innerHTML = r.results.map(item => `
+        <div class="result-card">
+          <a href="${esc(item.url)}" target="_blank" rel="noopener">${esc(item.title)}</a>
+          <div class="rc-meta">${esc(item.source)}</div>
+          <p>${esc(item.content)}</p>
+        </div>
+      `).join('');
+    }
+
+    function renderEvals(ev) {
+      if (!ev || !ev.results) return;
+      const scores = ev.results.filter(x => typeof x.score === 'number');
+      const passed = scores.filter(x => x.score >= 1).length;
+      document.getElementById('kpi-score').textContent =
+        typeof ev.avg_score === 'number' ? `${Math.round(ev.avg_score * 100)}%` : 'Dry';
+      document.getElementById('kpi-passed').textContent =
+        scores.length ? `${passed} / ${scores.length}` : `${ev.results.length} wired`;
+      const ts = String(ev.timestamp || '').replace('T', ' · ').slice(0, 19);
+      document.getElementById('kpi-mode').textContent =
+        `${ev.mode === 'live' ? 'Live run' : 'Offline dry-run'}${ts ? ' · ' + ts : ''}`;
+
+      document.getElementById('eval-results').innerHTML = ev.results.map(row => {
+        const ok = row.score === 1;
+        const badgeCls = row.score === null ? '' : (ok ? 'ok' : 'warn');
+        const badgeTxt = row.score === null ? 'Ready' : `${Math.round(row.score * 100)}%`;
+        const meta = row.latency_s != null ? `${row.latency_s}s` : (row.graph_ready ? 'Graph compiled' : '');
+        const detail = row.actual ? `${row.expected} → ${row.actual}` : (row.grounded ? 'Grounded verified' : meta);
+        return `
+          <div class="eval-row">
+            <div>
+              <strong>${esc(row.id)} · ${esc(row.suite)}</strong>
+              <div class="ev-sub">${esc(detail)}${row.latency_s != null ? ' · ' + row.latency_s + 's' : ''}</div>
+            </div>
+            <span class="status-pill ${badgeCls}" style="padding:4px 10px;font-size:11px;">${badgeTxt}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadLatestEvals() {
+      const ev = await fetch('/api/evals/latest').then(x => x.json());
+      if (ev && ev.results) renderEvals(ev);
     }
 
     async function runEval(dry) {
-      const el = document.getElementById('eval-out');
-      el.textContent = dry ? 'Running offline check…' : 'Running live Gemini evaluations…';
-      const r = await fetch('/api/evals', {
+      document.getElementById('eval-results').innerHTML =
+        `<div class="result-card"><p>${dry ? 'Checking graph wiring…' : 'Running live Gemini evaluations…'}</p></div>`;
+      const ev = await fetch('/api/evals', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dry_run: dry }),
       }).then(x => x.json());
-      el.textContent = JSON.stringify(r, null, 2);
+      renderEvals(ev);
     }
 
     async function loadMemory() {
       const r = await fetch('/api/memory').then(x => x.json());
-      document.getElementById('mem-out').textContent = JSON.stringify(r, null, 2);
+      document.getElementById('mem-raw').textContent = JSON.stringify(r, null, 2);
+
+      const emailHtml = (r.email_memories || []).length
+        ? r.email_memories.slice().reverse().map(m => `<div class="mem-entry">${esc(m)}</div>`).join('')
+        : '<div class="mem-entry">No email memories yet.</div>';
+
+      const musicHtml = (r.music_profiles || []).length
+        ? r.music_profiles.map(p => {
+            const mem = (p.value && p.value.memory) || p.value || {};
+            const prefs = Array.isArray(mem.music_preferences) ? mem.music_preferences.join(', ') : JSON.stringify(mem);
+            return `<div class="mem-entry"><strong>Customer #${esc(mem.customer_id || p.namespace?.[1] || '?')}</strong><br/>${esc(prefs)}</div>`;
+          }).join('')
+        : '<div class="mem-entry">Run Music Store Team to build a customer profile.</div>';
+
+      const deepHtml = (r.deep_agent_memories || []).length
+        ? r.deep_agent_memories.map(d => `<div class="mem-entry"><strong>${esc(d.key)}</strong><br/>${esc(JSON.stringify(d.value).slice(0, 140))}</div>`).join('')
+        : '<div class="mem-entry">Approve a Deep Agent write to <code>/memories/</code> to store takeaways.</div>';
+
+      document.getElementById('mem-cards').innerHTML = `
+        <div class="mem-col"><h4>Email Notes</h4>${emailHtml}</div>
+        <div class="mem-col"><h4>Music Profiles</h4>${musicHtml}</div>
+        <div class="mem-col"><h4>Deep Agent Store</h4>${deepHtml}</div>
+      `;
+    }
+
+    function toggleMemRaw() {
+      const el = document.getElementById('mem-raw');
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
     }
 
     loadStatus();
+    loadLatestEvals();
     loadMemory();
   </script>
 </body>
@@ -976,8 +1384,16 @@ INDEX_HTML = r"""<!doctype html>
 """
 
 
+_FAVICON_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    '<rect width="64" height="64" rx="14" fill="#0f172a"/>'
+    '<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" '
+    'fill="#ffffff" font-family="Georgia,serif" font-size="34">L</text></svg>'
+)
+
+
 async def favicon(request: Request) -> Response:
-    return Response(status_code=204)
+    return Response(content=_FAVICON_SVG, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
 
 async def index(request: Request) -> HTMLResponse:
@@ -1004,6 +1420,15 @@ async def api_status(request: Request) -> JSONResponse:
 
 async def api_workflows(request: Request) -> JSONResponse:
     return JSONResponse({"workflows": WORKFLOW_META})
+
+
+async def api_evals_latest(request: Request) -> JSONResponse:
+    if EVAL_RESULTS_FILE.exists():
+        try:
+            return JSONResponse(json.loads(EVAL_RESULTS_FILE.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+    return JSONResponse({"results": []})
 
 
 async def api_stream(request: Request) -> StreamingResponse:
@@ -1139,7 +1564,6 @@ async def api_evals(request: Request) -> JSONResponse:
 
 async def api_memory(request: Request) -> JSONResponse:
     snap = get_memory_snapshot()
-    # Preserve legacy `memories` key alongside structured cross-agent stores
     snap["memories"] = snap["email_memories"]
     return JSONResponse(snap)
 
@@ -1152,6 +1576,7 @@ app = Starlette(
         Route("/api/health", api_health),
         Route("/api/status", api_status),
         Route("/api/workflows", api_workflows),
+        Route("/api/evals/latest", api_evals_latest),
         Route("/api/stream/{workflow}", api_stream, methods=["POST"]),
         Route("/api/resume", api_resume, methods=["POST"]),
         Route("/api/threads", api_threads),

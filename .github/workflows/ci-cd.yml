@@ -74,7 +74,7 @@ jobs:
           assert c.get('/api/workflows').status_code == 200
           assert c.get('/api/threads').status_code == 200
           assert c.get('/api/memory').status_code == 200
-          assert c.get('/favicon.ico').status_code == 204
+          assert c.get('/favicon.ico').status_code in (200, 204)
           print('CI smoke test passed: 10 graphs, 6 live workflows')
           "
 
