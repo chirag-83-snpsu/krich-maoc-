@@ -1010,6 +1010,59 @@ INDEX_HTML = r"""<!doctype html>
     .modal-bg.open { display: flex; }
     .modal { width: 100%; max-width: 440px; background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: 16px; padding: 24px; }
 
+    /* Strict Signed-Out Access Gate (merged from redesign) */
+    body.auth-locked .app-shell,
+    body.auth-locked #inspector-drawer,
+    body.auth-locked #inspector-backdrop { display: none !important; }
+    #access-gate {
+      display: none;
+      min-height: 100vh;
+      width: 100%;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 16px;
+      position: relative;
+      z-index: 10;
+      background: radial-gradient(ellipse 60% 45% at 50% 0%, rgba(124, 58, 237, 0.14), transparent 72%), var(--bg);
+    }
+    body.auth-locked #access-gate { display: flex; }
+    .access-grid {
+      width: 100%; max-width: 920px; display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 32px; align-items: center;
+    }
+    .access-brand { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .access-copy h1 { margin: 0 0 12px; font-size: clamp(28px, 4vw, 40px); line-height: 1.12; letter-spacing: -0.025em; font-weight: 600; color: var(--silver-light); }
+    .access-copy p { margin: 0 0 14px; font-size: 15px; color: var(--text-secondary); line-height: 1.6; max-width: 440px; }
+    .access-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .access-points li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; color: var(--text-secondary); }
+    .access-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--violet); flex-shrink: 0; margin-top: 7px; }
+    .access-card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+    .seg-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 9px; margin-bottom: 18px; }
+    .seg-tab { border: none; border-radius: 6px; padding: 8px 12px; font-family: inherit; font-size: 13.5px; font-weight: 500; color: var(--text-muted); background: transparent; cursor: pointer; }
+    .seg-tab[aria-selected="true"] { background: var(--bg-surface); color: var(--silver-light); }
+    .access-alert { border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; border: 1px solid transparent; display: none; }
+    .access-alert.show { display: block; }
+    .access-alert.err { background: var(--err-bg); border-color: var(--err-border); color: var(--err); }
+    .access-alert.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+    .access-alert.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+    .access-footer { width: 100%; max-width: 920px; margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: center; font-size: 12.5px; color: var(--text-muted); }
+    .access-footer a, .public-link { color: var(--text-secondary); text-decoration: none; }
+    .access-footer a:hover, .public-link:hover { color: var(--silver-light); text-decoration: underline; }
+    .user-menu-wrap { position: relative; }
+    .user-popover {
+      position: absolute; top: calc(100% + 6px); right: 0; min-width: 220px;
+      background: var(--bg-elevated); border: 1px solid var(--border-strong);
+      border-radius: 12px; padding: 8px; z-index: 65; display: none;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+    }
+    .user-popover.open { display: block; }
+    .user-popover-head { padding: 6px 8px 8px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+    .user-popover-head strong { display: block; font-size: 13px; color: var(--silver-light); }
+    .user-popover-head span { display: block; font-size: 11.5px; color: var(--text-muted); overflow-wrap: break-word; }
+    @media (max-width: 780px) { .access-grid { grid-template-columns: 1fr; max-width: 440px; } }
+
     footer { border-top: 1px solid var(--border); padding: 28px 24px; background: rgba(14, 16, 23, 0.92); }
     .footer-inner { max-width: 1360px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-muted); }
 
@@ -1044,7 +1097,57 @@ INDEX_HTML = r"""<!doctype html>
     }
   </style>
 </head>
-<body>
+<body class="auth-locked">
+  <!-- Strict Signed-Out Access Gate -->
+  <section id="access-gate" aria-label="Sign in to KRICHVORA">
+    <div class="access-grid">
+      <div class="access-copy">
+        <div class="access-brand">
+          <img src="/brand/krichvora-mark-dark.svg" alt="" width="30" height="30" />
+          <span class="wordmark-text" style="font-size:16px;">KRICHVORA</span>
+        </div>
+        <h1>AI teams, knowledge, and approvals in one workspace.</h1>
+        <p>Run missions, coordinate multi-agent workflows, search workspace documents, validate opportunities, and manage governance with human oversight.</p>
+        <ul class="access-points">
+          <li><span class="access-dot" aria-hidden="true"></span><span>Private workspace isolation with role-based permissions</span></li>
+          <li><span class="access-dot" aria-hidden="true"></span><span>Human approval before sensitive actions go out</span></li>
+          <li><span class="access-dot" aria-hidden="true"></span><span>Free-first AI providers and public data connectors</span></li>
+        </ul>
+      </div>
+      <div class="access-card">
+        <div class="seg-tabs" role="tablist" aria-label="Account access">
+          <button type="button" class="seg-tab" id="gate-tab-login" role="tab" aria-selected="true" onclick="setGateMode('login')">Sign in</button>
+          <button type="button" class="seg-tab" id="gate-tab-register" role="tab" aria-selected="false" onclick="setGateMode('register')">Register</button>
+        </div>
+        <h2 id="gate-title" style="margin:0 0 4px;font-size:18px;font-weight:600;">Welcome back</h2>
+        <p id="gate-sub" style="margin:0 0 14px;font-size:13px;color:var(--text-muted);">Sign in to access your workspace.</p>
+        <div id="gate-alert" class="access-alert" role="alert"></div>
+        <form id="gate-form" onsubmit="submitGateAuth(event)" novalidate>
+          <div id="gate-name-wrap" style="display:none;margin-bottom:10px;">
+            <label class="fl" for="gate-name">Full name</label>
+            <input id="gate-name" type="text" autocomplete="name" placeholder="Enter your name" />
+          </div>
+          <div style="margin-bottom:10px;">
+            <label class="fl" for="gate-email">Email address</label>
+            <input id="gate-email" type="email" autocomplete="email" placeholder="you@company.com" required />
+          </div>
+          <div style="margin-bottom:14px;">
+            <label class="fl" for="gate-pw">Password</label>
+            <input id="gate-pw" type="password" autocomplete="current-password" placeholder="Enter your password" minlength="6" required />
+          </div>
+          <button type="submit" class="btn btn-accent" id="gate-submit-btn" style="width:100%;padding:10px 14px;">Sign in</button>
+        </form>
+      </div>
+    </div>
+    <footer class="access-footer" aria-label="Public information">
+      <span>KRICHVORA</span>
+      <a href="/about">About &amp; FAQ</a>
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/terms">Terms</a>
+      <a href="/contact">Contact</a>
+    </footer>
+  </section>
+
   <!-- Subtle Multi-Layer Parallax Background -->
   <div class="parallax-bg" aria-hidden="true">
     <div class="px-layer px-glow" data-px-bg="0.08"></div>
@@ -1072,7 +1175,17 @@ INDEX_HTML = r"""<!doctype html>
           <span class="badge" id="role-badge">owner</span>
           <button class="btn btn-outline btn-sm" id="insp-toggle-btn" onclick="toggleInspector()">Tool Guide</button>
           <button class="btn btn-outline btn-sm" onclick="openWsModal()">+ Workspace</button>
-          <button class="btn btn-outline btn-sm" id="auth-btn" onclick="openAuthModal()">Sign In</button>
+          <div class="user-menu-wrap">
+            <button class="btn btn-outline btn-sm" id="auth-btn" aria-haspopup="dialog" aria-expanded="false" onclick="toggleUserMenu()">Account ▾</button>
+            <div class="user-popover" id="user-popover" role="dialog" aria-label="Account menu">
+              <div class="user-popover-head">
+                <strong id="user-pop-name">Account</strong>
+                <span id="user-pop-email"></span>
+                <div style="margin-top:6px;"><span class="badge violet" id="user-pop-role">member</span></div>
+              </div>
+              <button class="btn btn-danger btn-sm" style="width:100%;" onclick="signOut()">Sign out</button>
+            </div>
+          </div>
         </div>
       </div>
       <nav class="view-nav" aria-label="Platform navigation">
@@ -1895,12 +2008,12 @@ INDEX_HTML = r"""<!doctype html>
 
     <footer>
       <div class="footer-inner">
-        <span><strong>KRICHVORA</strong> — AI Workforce Platform · Working product name; formal trademark clearance pending.</span>
+        <span><strong>KRICHVORA</strong> — AI Workforce Platform</span>
         <div class="row">
-          <a href="/brand/brand-tokens.json" target="_blank" style="color:var(--text-secondary);text-decoration:none;">Design Tokens</a>
-          <a href="/api/capabilities" target="_blank" style="color:var(--text-secondary);text-decoration:none;">Capabilities API</a>
-          <a href="/api/status" target="_blank" style="color:var(--text-secondary);text-decoration:none;">Runtime Status</a>
-          <a href="/api/health" target="_blank" style="color:var(--text-secondary);text-decoration:none;">Health</a>
+          <a href="/about" class="public-link">About &amp; FAQ</a>
+          <a href="/privacy" class="public-link">Privacy Policy</a>
+          <a href="/terms" class="public-link">Terms</a>
+          <a href="/contact" class="public-link">Contact</a>
         </div>
       </div>
     </footer>
@@ -1954,12 +2067,27 @@ INDEX_HTML = r"""<!doctype html>
     </div>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div class="modal-bg" id="confirm-modal" onclick="if(event.target===this)closeConfirm()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h3 id="confirm-title" style="margin:0 0 8px;">Confirm action</h3>
+      <p id="confirm-text" style="font-size:13px;color:var(--text-secondary);margin:0 0 18px;"></p>
+      <div class="row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeConfirm()">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirm-ok-btn" onclick="runConfirm()">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
 
   <script>
     let WORKSPACES = [];
+    let CURRENT_USER = null;
     let ACTIVE_WS = localStorage.getItem('kv_ws') || '';
     let AUTH_TOKEN = localStorage.getItem('kv_token') || '';
+    let GATE_MODE = 'login';
+    let CONFIRM_CB = null;
+    let CACHED_MEMBERS = [];
     let WORKFLOWS = {};
     let ACTIVE_WF = 'music_store';
     let ACTIVE_WF_THREAD = null;
@@ -2348,15 +2476,105 @@ INDEX_HTML = r"""<!doctype html>
       return h;
     };
 
+    function setGateMode(mode) {
+      GATE_MODE = mode === 'register' ? 'register' : 'login';
+      const isLogin = GATE_MODE === 'login';
+      document.getElementById('gate-tab-login').setAttribute('aria-selected', String(isLogin));
+      document.getElementById('gate-tab-register').setAttribute('aria-selected', String(!isLogin));
+      document.getElementById('gate-title').textContent = isLogin ? 'Welcome back' : 'Create your account';
+      document.getElementById('gate-sub').textContent = isLogin ? 'Sign in to access your workspace.' : 'Get a private workspace ready in seconds.';
+      document.getElementById('gate-name-wrap').style.display = isLogin ? 'none' : 'block';
+      document.getElementById('gate-pw').setAttribute('autocomplete', isLogin ? 'current-password' : 'new-password');
+      document.getElementById('gate-pw').placeholder = isLogin ? 'Enter your password' : 'Create a password (min 6 chars)';
+      document.getElementById('gate-submit-btn').textContent = isLogin ? 'Sign in' : 'Create account';
+      setGateAlert('', '');
+    }
+    function setGateAlert(kind, msg) {
+      const el = document.getElementById('gate-alert');
+      if (!el) return;
+      el.className = 'access-alert' + (msg ? ` show ${kind || 'err'}` : '');
+      el.textContent = msg || '';
+    }
+    function lockToAccessGate(msg = '', kind = 'warn') {
+      AUTH_TOKEN = ''; ACTIVE_WS = ''; CURRENT_USER = null; WORKSPACES = [];
+      localStorage.removeItem('kv_token'); localStorage.removeItem('kv_ws');
+      closeInspector(); closeModals();
+      document.getElementById('user-popover')?.classList.remove('open');
+      document.body.classList.add('auth-locked');
+      setGateMode('login');
+      setGateAlert(kind, msg);
+    }
+    async function submitGateAuth(ev) {
+      ev.preventDefault();
+      const isLogin = GATE_MODE === 'login';
+      const name = document.getElementById('gate-name').value.trim();
+      const email = document.getElementById('gate-email').value.trim();
+      const password = document.getElementById('gate-pw').value;
+      if (!email || !email.includes('@')) { setGateAlert('err', 'Please enter a valid email address.'); return; }
+      if (!isLogin && !name) { setGateAlert('err', 'Please enter your name.'); return; }
+      if (password.length < (isLogin ? 1 : 6)) { setGateAlert('err', isLogin ? 'Please enter your password.' : 'Password must be at least 6 characters.'); return; }
+      const btn = document.getElementById('gate-submit-btn');
+      btn.disabled = true; btn.textContent = isLogin ? 'Signing in…' : 'Creating account…';
+      setGateAlert('', '');
+      try {
+        const res = await fetch(`/api/auth/${GATE_MODE}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(isLogin ? { email, password } : { name, email, password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Authentication failed.');
+        AUTH_TOKEN = data.token; ACTIVE_WS = data.active_workspace_id || '';
+        CURRENT_USER = data.user || null;
+        localStorage.setItem('kv_token', AUTH_TOKEN);
+        if (ACTIVE_WS) localStorage.setItem('kv_ws', ACTIVE_WS);
+        document.getElementById('gate-pw').value = '';
+        await bootstrap();
+        toast(isLogin ? 'Signed in.' : 'Account and private workspace created.');
+      } catch (e) { setGateAlert('err', e.message); }
+      finally { btn.disabled = false; btn.textContent = isLogin ? 'Sign in' : 'Create account'; }
+    }
+    function toggleUserMenu() {
+      const pop = document.getElementById('user-popover');
+      const open = pop.classList.toggle('open');
+      document.getElementById('auth-btn').setAttribute('aria-expanded', String(open));
+    }
+    async function signOut() {
+      try { if (AUTH_TOKEN) await fetch('/api/auth/logout', { method: 'DELETE', headers: apiHeaders() }); } catch {}
+      lockToAccessGate('You have been signed out.', 'ok');
+    }
+    function requestConfirm(title, text, label, cb) {
+      CONFIRM_CB = cb;
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-text').textContent = text;
+      document.getElementById('confirm-ok-btn').textContent = label || 'Confirm';
+      document.getElementById('confirm-modal').classList.add('open');
+    }
+    function closeConfirm() { CONFIRM_CB = null; document.getElementById('confirm-modal').classList.remove('open'); }
+    async function runConfirm() {
+      const fn = CONFIRM_CB; closeConfirm();
+      if (typeof fn === 'function') await fn();
+    }
+
     async function api(url, opts = {}) {
       const resp = await fetch(url, { ...opts, headers: { ...apiHeaders(), ...(opts.headers || {}) } });
       const data = await resp.json().catch(() => ({}));
+      if (resp.status === 401 && !url.startsWith('/api/auth/')) {
+        const hadUser = !!CURRENT_USER;
+        lockToAccessGate(hadUser ? 'Your session expired. Please sign in again.' : '', 'warn');
+        const err = new Error('Your session expired. Please sign in again.');
+        err.handled = true;
+        throw err;
+      }
       if (!resp.ok) throw new Error(data.error || `Request failed (${resp.status})`);
       return data;
     }
 
     async function downloadAuthed(url, fallbackName) {
       const resp = await fetch(url, { headers: apiHeaders() });
+      if (resp.status === 401) {
+        lockToAccessGate('Your session expired. Please sign in again.', 'warn');
+        throw new Error('Session expired.');
+      }
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({ error: 'Export failed' }));
         throw new Error(err.error || 'Export failed');
@@ -2746,6 +2964,33 @@ INDEX_HTML = r"""<!doctype html>
       renderOverviewTools();
       labelForms();
       syncTopbarHeight();
+      if (!AUTH_TOKEN) {
+        document.body.classList.add('auth-locked');
+        return;
+      }
+      let wsData;
+      try {
+        wsData = await api('/api/workspaces');
+      } catch (e) {
+        lockToAccessGate('', 'warn');
+        return;
+      }
+      if (!wsData.authenticated || !wsData.user) {
+        lockToAccessGate('', 'warn');
+        return;
+      }
+      CURRENT_USER = wsData.user;
+      WORKSPACES = wsData.workspaces || [];
+      if (!ACTIVE_WS || !WORKSPACES.some(w => w.id === ACTIVE_WS)) {
+        ACTIVE_WS = WORKSPACES[0]?.id || '';
+        localStorage.setItem('kv_ws', ACTIVE_WS);
+      }
+      document.body.classList.remove('auth-locked');
+      renderWorkspaceSelector();
+      document.getElementById('auth-btn').textContent = `${CURRENT_USER.name || CURRENT_USER.email} ▾`;
+      document.getElementById('user-pop-name').textContent = CURRENT_USER.name || 'Account';
+      document.getElementById('user-pop-email').textContent = CURRENT_USER.email || '';
+
       try {
         const status = await api('/api/status');
         WORKFLOWS = status.workflows || {};
@@ -2754,23 +2999,12 @@ INDEX_HTML = r"""<!doctype html>
         document.getElementById('ov-runtime-badges').innerHTML =
           `<span class="badge ${prov.provider==='unconfigured'?'warn':'ok'} inspectable" onclick="inspectKey('cc_policy')"><span class="dot pulse"></span> Model · ${esc(prov.model || 'ready')}</span>` +
           `<span class="badge inspectable" onclick="inspectKey('tool_search')">Retrieval · ${esc(prov.search_backend || 'free')}</span>` +
-          `<span class="badge violet inspectable" onclick="inspectKey('platform_overview')">Click any card for guide</span>`;
+          `<span class="badge violet inspectable" onclick="inspectKey('platform_overview')">Open Tool Guide (?)</span>`;
         renderTeamRail();
         renderGraphRegistry(status.graphs || {});
       } catch (e) {
         document.getElementById('ov-runtime-badges').innerHTML = `<span class="badge warn">Runtime status unavailable</span>`;
       }
-
-      try {
-        const wsData = await api('/api/workspaces');
-        WORKSPACES = wsData.workspaces || [];
-        if (!ACTIVE_WS || !WORKSPACES.some(w => w.id === ACTIVE_WS)) {
-          ACTIVE_WS = WORKSPACES[0]?.id || '';
-          localStorage.setItem('kv_ws', ACTIVE_WS);
-        }
-        renderWorkspaceSelector();
-        if (wsData.authenticated && wsData.user) document.getElementById('auth-btn').textContent = wsData.user.name;
-      } catch {}
       await refreshAll();
       syncTopbarHeight();
       setupRevealObserver();
@@ -2779,9 +3013,12 @@ INDEX_HTML = r"""<!doctype html>
 
     function renderWorkspaceSelector() {
       const sel = document.getElementById('ws-select');
-      sel.innerHTML = WORKSPACES.map(w => `<option value="${esc(w.id)}" ${w.id===ACTIVE_WS?'selected':''}>${esc(w.name)} (${w.type})</option>`).join('');
+      sel.innerHTML = WORKSPACES.map(w => `<option value="${esc(w.id)}" ${w.id===ACTIVE_WS?'selected':''}>${esc(w.name)}</option>`).join('');
       const cur = WORKSPACES.find(w => w.id === ACTIVE_WS);
-      document.getElementById('role-badge').textContent = cur ? cur.my_role : 'member';
+      const role = cur ? cur.my_role : 'member';
+      document.getElementById('role-badge').textContent = role;
+      const popRole = document.getElementById('user-pop-role');
+      if (popRole) popRole.textContent = role;
     }
 
     async function onSwitchWorkspace() {
@@ -2851,6 +3088,8 @@ INDEX_HTML = r"""<!doctype html>
           method: 'POST', headers: apiHeaders(),
           body: JSON.stringify({ objective: obj, deliverable_type: document.getElementById('msn-type').value, agent_ref: document.getElementById('msn-agent').value, require_approval: document.getElementById('msn-approval').checked }),
         });
+        if (resp.status === 401) { lockToAccessGate('Your session expired. Please sign in again.', 'warn'); return; }
+        if (!resp.ok) { const d = await resp.json().catch(() => ({})); throw new Error(d.error || 'Could not start mission.'); }
         const reader = resp.body.getReader(); const dec = new TextDecoder(); let buf = '';
         while (true) {
           const { value, done } = await reader.read(); if (done) break;
@@ -3039,6 +3278,8 @@ INDEX_HTML = r"""<!doctype html>
       document.getElementById('wf-badge').innerHTML = '<span class="dot pulse"></span> Running…';
       try {
         const resp = await fetch(url, { method: 'POST', headers: apiHeaders(), body: JSON.stringify(body) });
+        if (resp.status === 401) { lockToAccessGate('Your session expired. Please sign in again.', 'warn'); return; }
+        if (!resp.ok) { const d = await resp.json().catch(() => ({})); throw new Error(d.error || 'Workflow request failed.'); }
         const reader = resp.body.getReader(); const dec = new TextDecoder(); let buf = '';
         while (true) {
           const { value, done } = await reader.read(); if (done) break;
@@ -3128,7 +3369,12 @@ INDEX_HTML = r"""<!doctype html>
         await loadAgents(); toast('Custom agent created.');
       } catch (e) { toast(e.message); }
     }
-    async function deleteAgent(id) { try { await api(`/api/agents/${id}`, { method: 'DELETE' }); await loadAgents(); toast('Agent deleted.'); } catch (e) { toast(e.message); } }
+    async function deleteAgent(id) {
+      const a = (CACHED_AGENTS.custom || []).find(x => x.id === id);
+      requestConfirm('Delete agent?', `“${a?.name || 'This agent'}” will be permanently removed from this workspace.`, 'Delete', async () => {
+        try { await api(`/api/agents/${encodeURIComponent(id)}`, { method: 'DELETE' }); await loadAgents(); toast('Agent deleted.'); } catch (e) { if (!e.handled) toast(e.message); }
+      });
+    }
 
     /* ---- Knowledge, Search, Papers & Live Feeds ---- */
     function readKbFile(ev) {
@@ -3151,7 +3397,12 @@ INDEX_HTML = r"""<!doctype html>
         document.getElementById('kb-title').value = ''; document.getElementById('kb-content').value = ''; await loadKnowledge(); toast('Document indexed.');
       } catch (e) { toast(e.message); }
     }
-    async function deleteDoc(id) { try { await api(`/api/knowledge/${id}`, { method: 'DELETE' }); await loadKnowledge(); toast('Document removed.'); } catch (e) { toast(e.message); } }
+    async function deleteDoc(id) {
+      const d = CACHED_DOCS.find(x => x.id === id);
+      requestConfirm('Remove document?', `“${d?.title || 'This document'}” will be removed from this workspace.`, 'Remove', async () => {
+        try { await api(`/api/knowledge/${encodeURIComponent(id)}`, { method: 'DELETE' }); await loadKnowledge(); toast('Document removed.'); } catch (e) { if (!e.handled) toast(e.message); }
+      });
+    }
     async function searchKb() {
       try {
         const data = await api('/api/knowledge/search', { method: 'POST', body: JSON.stringify({ query: document.getElementById('kb-query').value }) });
@@ -3271,7 +3522,11 @@ INDEX_HTML = r"""<!doctype html>
         document.getElementById('int-list').innerHTML = CACHED_INTS.map((i, idx) => `<div class="list-item inspectable" onclick="inspectIntegration(${idx})"><div><strong>${esc(i.name)}</strong><div class="meta">${esc(i.category)} · ${esc(i.scopes.join(', '))}</div></div><div class="row"><span class="badge ${i.status==='connected'?'ok':'err'}">${esc(i.status)}</span><button class="btn btn-outline btn-sm" onclick="event.stopPropagation();toggleInt('${esc(i.key)}','${i.status==='connected'?'revoked':'connected'}')">${i.status==='connected'?'Revoke':'Connect'}</button></div></div>`).join('');
       }
       if (memR.status === 'fulfilled') {
-        document.getElementById('mem-list').innerHTML = (memR.value.members || []).map(m => `<div class="list-item"><div><strong>${esc(m.name)}</strong><div class="meta">${esc(m.email)}</div></div><div class="row"><span class="badge violet">${esc(m.role)}</span><button class="btn btn-danger btn-sm" onclick="removeMember('${esc(m.id)}')">Remove</button></div></div>`).join('');
+        CACHED_MEMBERS = memR.value.members || [];
+        document.getElementById('mem-list').innerHTML = CACHED_MEMBERS.map(m => {
+          const isSelf = (CURRENT_USER?.email && m.email && m.email.toLowerCase() === CURRENT_USER.email.toLowerCase()) || (CURRENT_USER?.id && m.id === CURRENT_USER.id);
+          return `<div class="list-item"><div><strong>${esc(m.name)} ${isSelf ? '<span class="badge" style="margin-left:4px;">You</span>' : ''}</strong><div class="meta">${esc(m.email)}</div></div><div class="row"><span class="badge violet">${esc(m.role)}</span>${isSelf ? '' : `<button class="btn btn-danger btn-sm" onclick="removeMember('${esc(m.id)}')">Remove</button>`}</div></div>`;
+        }).join('');
       }
       if (audR.status === 'fulfilled') {
         const logs = audR.value.logs || [];
@@ -3285,10 +3540,25 @@ INDEX_HTML = r"""<!doctype html>
         document.getElementById('cc-evals').innerHTML = evR.value.results.map(r => `<div class="list-item"><div><strong>${esc(r.id)} · ${esc(r.suite)}</strong><div class="meta">${esc(r.actual || (r.grounded?'Grounded':'Wired'))}</div></div><span class="badge ${r.score===1?'ok':''}">${r.score===null?'Ready':Math.round(r.score*100)+'%'}</span></div>`).join('');
       }
     }
-    async function toggleInt(k, s) { try { await api(`/api/integrations/${k}`, { method: 'PATCH', body: JSON.stringify({ status: s }) }); await loadControlCenter(); toast(`Integration ${s}.`); } catch (e) { toast(e.message); } }
-    async function saveModelPolicy() { try { await api('/api/workspaces/policy', { method: 'PATCH', body: JSON.stringify({ primary_provider: document.getElementById('pol-provider').value, primary_model: document.getElementById('pol-model').value, fallback_enabled: document.getElementById('pol-fallback').checked, require_approval_for_external: document.getElementById('pol-appr').checked }) }); toast('Model & oversight policy saved.'); } catch (e) { toast(e.message); } }
-    async function addMember() { try { await api('/api/members', { method: 'POST', body: JSON.stringify({ name: document.getElementById('mem-name').value, email: document.getElementById('mem-email').value, role: document.getElementById('mem-role').value }) }); document.getElementById('mem-name').value=''; document.getElementById('mem-email').value=''; await loadControlCenter(); toast('Member saved.'); } catch (e) { toast(e.message); } }
-    async function removeMember(id) { try { await api(`/api/members/${id}`, { method: 'DELETE' }); await loadControlCenter(); toast('Member removed.'); } catch (e) { toast(e.message); } }
+    async function toggleInt(k, s) {
+      const exec = async () => {
+        try { await api(`/api/integrations/${encodeURIComponent(k)}`, { method: 'PATCH', body: JSON.stringify({ status: s }) }); await loadControlCenter(); toast(`Integration ${s}.`); } catch (e) { if (!e.handled) toast(e.message); }
+      };
+      if (s === 'revoked') {
+        const it = CACHED_INTS.find(x => x.key === k);
+        requestConfirm('Revoke integration?', `Agents in this workspace will no longer be able to use ${it?.name || k} until reconnected.`, 'Revoke', exec);
+      } else {
+        await exec();
+      }
+    }
+    async function saveModelPolicy() { try { await api('/api/workspaces/policy', { method: 'PATCH', body: JSON.stringify({ primary_provider: document.getElementById('pol-provider').value, primary_model: document.getElementById('pol-model').value, fallback_enabled: document.getElementById('pol-fallback').checked, require_approval_for_external: document.getElementById('pol-appr').checked }) }); toast('Model & oversight policy saved.'); } catch (e) { if (!e.handled) toast(e.message); } }
+    async function addMember() { try { await api('/api/members', { method: 'POST', body: JSON.stringify({ name: document.getElementById('mem-name').value, email: document.getElementById('mem-email').value, role: document.getElementById('mem-role').value }) }); document.getElementById('mem-name').value=''; document.getElementById('mem-email').value=''; await loadControlCenter(); toast('Member saved.'); } catch (e) { if (!e.handled) toast(e.message); } }
+    async function removeMember(id) {
+      const m = CACHED_MEMBERS.find(x => x.id === id);
+      requestConfirm('Remove member?', `${m?.name || 'This member'} will lose access to this workspace.`, 'Remove', async () => {
+        try { await api(`/api/members/${encodeURIComponent(id)}`, { method: 'DELETE' }); await loadControlCenter(); toast('Member removed.'); } catch (e) { if (!e.handled) toast(e.message); }
+      });
+    }
     async function runEval(dry) { try { toast(dry ? 'Running offline wiring check…' : 'Running live evaluations…'); await api('/api/evals', { method: 'POST', body: JSON.stringify({ dry_run: dry }) }); await loadControlCenter(); await refreshAll(); toast('Evaluations updated.'); } catch (e) { toast(e.message); } }
 
     /* ---- Phase 3 Market Validation ---- */
@@ -3396,7 +3666,11 @@ INDEX_HTML = r"""<!doctype html>
         await loadValidation(); toast('Interview record saved.');
       } catch (e) { toast(e.message); }
     }
-    async function p3DeleteInterview(id) { try { await api(`/api/validation/interviews/${id}`, { method: 'DELETE' }); await loadValidation(); toast('Interview deleted.'); } catch (e) { toast(e.message); } }
+    async function p3DeleteInterview(id) {
+      requestConfirm('Delete interview?', `Interview ${id} will be permanently removed.`, 'Delete', async () => {
+        try { await api(`/api/validation/interviews/${encodeURIComponent(id)}`, { method: 'DELETE' }); await loadValidation(); toast('Interview deleted.'); } catch (e) { if (!e.handled) toast(e.message); }
+      });
+    }
     async function p3SaveHypothesis(hid) { try { await api(`/api/validation/hypotheses/${hid}`, { method: 'PATCH', body: JSON.stringify({ status: document.getElementById(`hyp-st-${hid}`).value, evidence_notes: document.getElementById(`hyp-note-${hid}`).value }) }); await loadValidation(); toast(`${hid} updated.`); } catch (e) { toast(e.message); } }
     async function p3SaveOpp(key) {
       const scores = {};
