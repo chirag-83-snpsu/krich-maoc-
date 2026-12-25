@@ -30,6 +30,12 @@ from starlette.routing import Route
 
 from app_ui import INDEX_HTML
 from knowledge_loader import load_pack_into_workspace
+from public_pages import (
+    render_about_faq_page,
+    render_contact_page,
+    render_privacy_page,
+    render_terms_page,
+)
 from mission_engine import cancel_mission, export_mission_deliverable, resolve_mission_approval, stream_mission
 from platform_db import (
     READY_MADE_AGENTS,
@@ -237,6 +243,22 @@ async def brand_asset(request: Request) -> Response:
 
 async def index(request: Request) -> HTMLResponse:
     return HTMLResponse(INDEX_HTML)
+
+
+async def page_privacy(request: Request) -> HTMLResponse:
+    return HTMLResponse(render_privacy_page())
+
+
+async def page_terms(request: Request) -> HTMLResponse:
+    return HTMLResponse(render_terms_page())
+
+
+async def page_contact(request: Request) -> HTMLResponse:
+    return HTMLResponse(render_contact_page())
+
+
+async def page_about(request: Request) -> HTMLResponse:
+    return HTMLResponse(render_about_faq_page())
 
 
 async def api_health(request: Request) -> JSONResponse:
@@ -1092,6 +1114,10 @@ app = Starlette(
     routes=[
         # UI & Brand
         Route("/", index),
+        Route("/privacy", page_privacy),
+        Route("/terms", page_terms),
+        Route("/contact", page_contact),
+        Route("/about", page_about),
         Route("/favicon.ico", favicon),
         Route("/brand/{filename}", brand_asset),
         # Health & Status
