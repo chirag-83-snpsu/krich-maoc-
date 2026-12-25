@@ -723,6 +723,15 @@ INDEX_HTML = r"""<!doctype html>
           <div class="row" style="margin-top:12px;">
             <button class="btn btn-accent btn-sm" onclick="ingestDoc()">Index Document</button>
           </div>
+          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+            <div class="eyebrow">One-Click Starter Packs</div>
+            <p style="margin-bottom:8px;">Idempotently load free, curated packs into the active workspace only:</p>
+            <div class="row">
+              <button class="btn btn-outline btn-sm" onclick="loadStarterPack('sops')">Load Business SOPs</button>
+              <button class="btn btn-outline btn-sm" onclick="loadStarterPack('product_docs')">Load KRICHVORA Docs</button>
+              <button class="btn btn-primary btn-sm" onclick="loadStarterPack('all')">Load All Packs</button>
+            </div>
+          </div>
         </div>
 
         <div>
@@ -756,6 +765,28 @@ INDEX_HTML = r"""<!doctype html>
           <button class="preset-chip" onclick="document.getElementById('web-search-q').value='Self-Corrective RAG';runWebSearch()">Grounded RAG</button>
         </div>
         <div id="web-search-results"></div>
+      </div>
+
+      <!-- Live Free Academic & Market Research Connector (arXiv + OpenAlex) -->
+      <div class="card section-block">
+        <div class="eyebrow">Live Open-Access Research (Zero Key)</div>
+        <h3>arXiv &amp; OpenAlex Papers</h3>
+        <p style="margin-bottom:10px;">Search peer-reviewed metadata and open-access preprints, then save any paper straight into this workspace's Knowledge Base.</p>
+        <div class="row" style="margin-bottom:10px;">
+          <input id="paper-q" value="multi-agent LLM orchestration" placeholder="Search scholarly or market research topic..." style="flex:1;" />
+          <select id="paper-src" style="width:140px;">
+            <option value="all">All Sources</option>
+            <option value="arxiv">arXiv</option>
+            <option value="openalex">OpenAlex</option>
+          </select>
+          <button class="btn btn-accent btn-sm" onclick="searchPapers()">Search Papers</button>
+        </div>
+        <div class="presets" style="margin-top:0;">
+          <button class="preset-chip" onclick="document.getElementById('paper-q').value='multi-agent LLM orchestration';searchPapers()">Multi-agent LLMs</button>
+          <button class="preset-chip" onclick="document.getElementById('paper-q').value='retrieval augmented generation grounding';searchPapers()">Grounded RAG</button>
+          <button class="preset-chip" onclick="document.getElementById('paper-q').value='AI agent evaluation benchmarks';searchPapers()">Agent evals</button>
+        </div>
+        <div id="paper-results"></div>
       </div>
     </section>
 
@@ -1442,6 +1473,38 @@ INDEX_HTML = r"""<!doctype html>
           ? r.results.map(item => `<div class="list-item"><div><a href="${esc(item.url)}" target="_blank" rel="noopener" style="color:var(--silver-light);font-weight:600;text-decoration:none;">${esc(item.title)}</a><div class="meta">${esc(item.source)} · ${esc(item.content)}</div></div></div>`).join('')
           : '<p>No web results returned.</p>';
       } catch (e) { box.innerHTML = `<p>${esc(e.message)}</p>`; }
+    }
+    let LAST_PAPERS = [];
+    async function loadStarterPack(pack) {
+      try {
+        const r = await api('/api/knowledge/load-pack', { method: 'POST', body: JSON.stringify({ pack }) });
+        await loadKnowledge(); await refreshAnalyticsOnly();
+        toast(`Pack '${pack}': added ${r.added_count}, skipped ${r.skipped_count} existing.`);
+      } catch (e) { toast(e.message); }
+    }
+    async function refreshAnalyticsOnly() {
+      try {
+        const a = await api('/api/analytics');
+        document.getElementById('ov-docs').textContent = a.knowledge_docs;
+      } catch {}
+    }
+    async function searchPapers() {
+      const box = document.getElementById('paper-results'); box.innerHTML = '<p>Searching arXiv &amp; OpenAlex…</p>';
+      try {
+        const r = await api('/api/research/papers', { method: 'POST', body: JSON.stringify({ query: document.getElementById('paper-q').value, source: document.getElementById('paper-src').value }) });
+        LAST_PAPERS = r.results || [];
+        box.innerHTML = LAST_PAPERS.length
+          ? LAST_PAPERS.map((p, idx) => `<div class="list-item"><div><a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--silver-light);font-weight:600;text-decoration:none;">${esc(p.title)}</a><div class="meta"><span class="badge violet" style="margin-right:6px;">${esc(p.source)}</span>${esc(p.year || '')} ${(p.authors||[]).length ? '· ' + esc(p.authors.join(', ')) : ''}<br/>${esc(p.snippet || '')}</div></div><button class="btn btn-outline btn-sm" onclick="savePaperToKb(${idx})">Save to KB</button></div>`).join('')
+          : '<p>No papers found for that query.</p>';
+      } catch (e) { box.innerHTML = `<p>${esc(e.message)}</p>`; }
+    }
+    async function savePaperToKb(idx) {
+      const p = LAST_PAPERS[idx]; if (!p) return;
+      try {
+        const content = `# ${p.title}\n\nSource: ${p.source} (${p.year || 'n.d.'})\nAuthors: ${(p.authors||[]).join(', ')}\nURL: ${p.url}\n\n## Summary\n${p.snippet || ''}`;
+        await api('/api/knowledge', { method: 'POST', body: JSON.stringify({ title: `${p.source.toUpperCase()}: ${p.title}`, source_type: 'research', content }) });
+        await loadKnowledge(); toast('Paper saved to active workspace Knowledge Base.');
+      } catch (e) { toast(e.message); }
     }
 
     // ---- Persistent Memory (Restored 3-Column Tab) ----

@@ -39,12 +39,14 @@ jobs:
             platform_db.py \
             rbac.py \
             knowledge.py \
+            knowledge_loader.py \
             mission_engine.py \
             runtime.py \
             scripts/run_evals.py \
             scripts/test_phase2.py \
             utils/models.py \
             utils/free_search.py \
+            utils/research_sources.py \
             utils/utils.py \
             agents/corrective_rag/graph.py \
             agents/email_agent/graph.py \

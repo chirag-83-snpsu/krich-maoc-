@@ -27,6 +27,7 @@ from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Respon
 from starlette.routing import Route
 
 from app_ui import INDEX_HTML
+from knowledge_loader import load_pack_into_workspace
 from mission_engine import export_mission_deliverable, resolve_mission_approval, stream_mission
 from platform_db import (
     READY_MADE_AGENTS,
@@ -68,6 +69,7 @@ from runtime import (
 )
 from scripts.run_evals import run_evals
 from utils.free_search import search_web_raw
+from utils.research_sources import search_papers
 from utils.models import get_active_provider_info
 from utils.utils import extract_text
 
@@ -427,6 +429,33 @@ async def api_knowledge_search(request: Request) -> JSONResponse:
     return JSONResponse({"workspace_id": ctx["workspace_id"], "query": query, "results": results})
 
 
+async def api_knowledge_load_pack(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "manage_knowledge")
+    if denied:
+        return denied
+    data = await request.json()
+    pack = str(data.get("pack", "all")).strip().lower()
+    if pack not in ("sops", "business_sops", "product_docs", "docs", "all"):
+        return JSONResponse({"error": "Pack must be 'sops', 'product_docs', or 'all'."}, status_code=400)
+    res = load_pack_into_workspace(ctx["workspace_id"], pack=pack, actor=ctx["user"]["email"], role=ctx["role"])
+    return JSONResponse(res)
+
+
+async def api_research_papers(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    if not is_integration_connected(ctx["workspace_id"], "academic_research"):
+        return JSONResponse({"error": "arXiv & OpenAlex Research integration is revoked in this workspace."}, status_code=403)
+    data = await request.json()
+    query = str(data.get("query", "")).strip()
+    source = str(data.get("source", "all")).strip().lower()
+    if not query:
+        return JSONResponse({"error": "query is required"}, status_code=400)
+    results = search_papers(query, source=source, max_results=4)
+    log_audit(ctx["workspace_id"], ctx["user"]["email"], ctx["role"], "research.papers_searched", "academic_research", source, {"query": query[:120], "count": len(results)})
+    return JSONResponse({"query": query, "source": source, "count": len(results), "results": results})
+
+
 # ---------------------------------------------------------------------------
 # Integrations & Tool Authorization (FR-09, FR-20)
 # ---------------------------------------------------------------------------
@@ -729,8 +758,11 @@ app = Starlette(
         # Knowledge Base (FR-10, FR-11)
         Route("/api/knowledge", api_knowledge_list),
         Route("/api/knowledge", api_knowledge_add, methods=["POST"]),
+        Route("/api/knowledge/load-pack", api_knowledge_load_pack, methods=["POST"]),
         Route("/api/knowledge/search", api_knowledge_search, methods=["POST"]),
         Route("/api/knowledge/{doc_id}", api_knowledge_delete, methods=["DELETE"]),
+        # Live Academic & Market Research (arXiv + OpenAlex)
+        Route("/api/research/papers", api_research_papers, methods=["POST"]),
         # Integrations (FR-09, FR-20)
         Route("/api/integrations", api_integrations_list),
         Route("/api/integrations/{key}", api_integration_update, methods=["PATCH"]),

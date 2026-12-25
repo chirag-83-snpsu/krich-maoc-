@@ -334,6 +334,34 @@ async def stream_mission(
     elif not web_allowed:
         exec_notes.append("Web retrieval: blocked (integration revoked by workspace policy)")
 
+    # Academic & market research connector (arXiv + OpenAlex, zero API key)
+    acad_allowed = is_integration_connected(workspace_id, "academic_research")
+    wants_papers = any(
+        k in clean_obj.lower()
+        for k in ("research", "paper", "study", "arxiv", "openalex", "academic", "citation", "literature", "market", "benchmark")
+    ) or agent.get("workflow_id") == "research"
+    if acad_allowed and wants_papers and not offline_mock:
+        try:
+            from utils.research_sources import search_papers
+
+            papers = search_papers(clean_obj, source="all", max_results=2)
+            for p in papers:
+                authors_str = ", ".join(p.get("authors") or [])
+                label = f"{p['title']} ({p.get('year', '')})".strip()
+                sources.append(
+                    {
+                        "type": p["source"],
+                        "title": label,
+                        "url": p.get("url", ""),
+                        "snippet": (f"Authors: {authors_str}. " if authors_str else "") + (p.get("snippet") or "")[:240],
+                    }
+                )
+            exec_notes.append(f"arXiv/OpenAlex: authorized ({len(papers)} paper(s) retrieved)")
+        except Exception:
+            exec_notes.append("arXiv/OpenAlex: temporarily unavailable")
+    elif not acad_allowed and wants_papers:
+        exec_notes.append("arXiv/OpenAlex: blocked (integration revoked by workspace policy)")
+
     context_block = "\n\n".join(
         f"[{i}] {s['title']}" + (f" ({s['url']})" if s.get("url") else "") + f"\n{s['snippet']}"
         for i, s in enumerate(sources, start=1)

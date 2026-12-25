@@ -271,3 +271,25 @@ def free_web_search(query: str) -> str:
         query: Search query to execute
     """
     return format_search_results(query, search_web_raw(query, max_results=4))
+
+
+@tool(parse_docstring=True)
+def search_academic_papers(query: str) -> str:
+    """Search free open-access academic and market research papers via arXiv and OpenAlex.
+
+    Args:
+        query: Research topic or paper query
+    """
+    from utils.research_sources import search_papers
+
+    papers = search_papers(query, source="all", max_results=3)
+    if not papers:
+        return f"No academic papers found for '{query}'."
+    lines = [f"Found {len(papers)} scholarly paper(s) for '{query}':\n"]
+    for i, p in enumerate(papers, start=1):
+        authors = ", ".join(p.get("authors") or []) or "Unknown authors"
+        lines.append(
+            f"## [{i}] {p['title']} ({p.get('year', 'n.d.')}) [{p['source']}]\n"
+            f"**Authors:** {authors}\n**URL:** {p['url']}\n\n{p['snippet']}\n\n---\n"
+        )
+    return "\n".join(lines)

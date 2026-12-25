@@ -229,10 +229,29 @@ def run_suite(live: bool = False) -> None:
         # Cleanup doc & custom agent
         assert c.delete(f"/api/knowledge/{doc_id}", headers=biz_headers).status_code == 200
         assert c.delete(f"/api/agents/{agent_id}", headers=biz_headers).status_code == 200
-        print("OK [7/8] 9-stage Mission Engine, HITL approval/edit, RBAC, export, policy & analytics")
+        print("OK [7/9] 9-stage Mission Engine, HITL approval/edit, RBAC, export, policy & analytics")
 
-        # 8. Optional Live Gemini Mission Execution
+        # 8. Starter Knowledge Packs (Business SOPs + KRICHVORA Docs) & arXiv/OpenAlex Research Connector
+        pack_res = c.post("/api/knowledge/load-pack", headers=biz_headers, json={"pack": "all"})
+        assert pack_res.status_code == 200 and pack_res.json()["added_count"] >= 7, pack_res.text
+        # Idempotency: loading again skips all existing docs
+        pack_again = c.post("/api/knowledge/load-pack", headers=biz_headers, json={"pack": "all"})
+        assert pack_again.status_code == 200 and pack_again.json()["added_count"] == 0
+        # Tenant isolation: Alice's personal workspace still does not have the SOPs
+        sop_check_other = c.post("/api/knowledge/search", headers=alice_headers, json={"query": "Client Onboarding Day 1"})
+        assert sop_check_other.status_code == 200 and len(sop_check_other.json()["results"]) == 0
+        # Bob (member) cannot load knowledge packs -> 403
+        assert c.post("/api/knowledge/load-pack", headers=bob_biz_headers, json={"pack": "sops"}).status_code == 403
+        # academic_research integration revocation -> 403
+        assert c.patch("/api/integrations/academic_research", headers=biz_headers, json={"status": "revoked"}).status_code == 200
+        assert c.post("/api/research/papers", headers=biz_headers, json={"query": "multi-agent LLM"}).status_code == 403
+        assert c.patch("/api/integrations/academic_research", headers=biz_headers, json={"status": "connected"}).status_code == 200
+        print("OK [8/9] Starter Knowledge Packs (SOPs + Product Docs), idempotency, RBAC & academic_research gate")
+
+        # 9. Optional Live Gemini Mission + Live arXiv/OpenAlex Check
         if live:
+            papers_resp = c.post("/api/research/papers", headers=biz_headers, json={"query": "multi-agent LLM orchestration", "source": "all"})
+            assert papers_resp.status_code == 200 and papers_resp.json()["count"] >= 1, papers_resp.text
             live_resp = c.post(
                 "/api/missions/stream",
                 json={
@@ -247,9 +266,9 @@ def run_suite(live: bool = False) -> None:
             assert "done" in names and "error" not in names, levs
             done_payload = [e[1] for e in levs if e[0] == "done"][-1]
             assert done_payload["status"] == "completed"
-            print(f"OK [8/8] Live Gemini Mission completed ({done_payload['mission_id']}, {len(done_payload['mission']['sources'])} sources, score={done_payload['mission']['verification'].get('score')})")
+            print(f"OK [9/9] Live arXiv/OpenAlex ({papers_resp.json()['count']} papers) & Live Gemini Mission ({done_payload['mission_id']}, score={done_payload['mission']['verification'].get('score')})")
         else:
-            print("OK [8/8] Offline suite passed (pass --live to also run live Gemini mission)")
+            print("OK [9/9] Offline suite passed (pass --live to also run live arXiv/OpenAlex + Gemini mission)")
 
 
 if __name__ == "__main__":

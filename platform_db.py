@@ -76,6 +76,13 @@ INTEGRATION_CATALOG: list[dict[str, Any]] = [
         "description": "Export completed mission deliverables as Markdown, plain text, or JSON.",
         "default_scopes": ["deliverable:export"],
     },
+    {
+        "key": "academic_research",
+        "name": "arXiv & OpenAlex Research APIs",
+        "category": "Research",
+        "description": "Zero-key live search across open-access preprints (arXiv) and scholarly metadata (OpenAlex).",
+        "default_scopes": ["papers:read", "citations:read"],
+    },
 ]
 
 # Ready-made agent library (FR-07)
@@ -455,6 +462,21 @@ def init_db() -> None:
                 {"note": "Seeded default business and individual workspaces with tenant isolation."},
                 now,
             )
+
+        # Ensure any newly added integrations exist in pre-existing workspaces
+        ws_rows = conn.execute("SELECT id FROM workspaces").fetchall()
+        now = _now()
+        for wr in ws_rows:
+            _seed_integrations(conn, wr["id"], now)
+
+    # Idempotently load Business SOPs & KRICHVORA Product Docs into the default Business Workspace
+    if get_workspace("ws-business-default"):
+        try:
+            from knowledge_loader import load_pack_into_workspace
+
+            load_pack_into_workspace("ws-business-default", pack="all", actor="system", role="owner")
+        except Exception:
+            pass
 
 
 def _seed_integrations(conn: sqlite3.Connection, workspace_id: str, now: str) -> None:
