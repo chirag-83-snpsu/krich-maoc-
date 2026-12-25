@@ -168,10 +168,11 @@ INDEX_HTML = r"""<!doctype html>
       position: fixed;
       inset: 0;
       background: rgba(0, 0, 0, 0.62);
-      z-index: 54;
+      z-index: 74;
     }
-    .sidebar-backdrop.open { display: block; }
-    .mobile-menu-btn { display: none; }
+    .sidebar-backdrop.open, body.sidebar-open .sidebar-backdrop { display: block; }
+    .btn.mobile-menu-btn, .mobile-menu-btn { display: none; }
+    #sidebar-close-btn { min-width: 40px; min-height: 40px; font-size: 18px; line-height: 1; padding: 0; position: relative; z-index: 2; touch-action: manipulation; }
     .content-col {
       flex: 1;
       min-width: 0;
@@ -1104,7 +1105,7 @@ INDEX_HTML = r"""<!doctype html>
       .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 820px) {
-      .mobile-menu-btn { display: inline-flex; }
+      .btn.mobile-menu-btn, .mobile-menu-btn { display: inline-flex; }
       .sidebar-mobile-head { display: flex; }
       .app-sidebar {
         position: fixed;
@@ -1112,13 +1113,15 @@ INDEX_HTML = r"""<!doctype html>
         left: 0;
         bottom: 0;
         height: 100vh;
-        z-index: 55;
+        z-index: 75;
+        background: #0e1017;
         transform: translateX(-100%);
+        pointer-events: none;
         transition: transform 0.2s ease;
-        box-shadow: 12px 0 36px rgba(0, 0, 0, 0.6);
+        box-shadow: 12px 0 36px rgba(0, 0, 0, 0.65);
         padding-top: 16px;
       }
-      .app-sidebar.open { transform: translateX(0); }
+      .app-sidebar.open, body.sidebar-open .app-sidebar { transform: translateX(0); pointer-events: auto; }
       .grid-2, .index-grid, .grid-4, .grid-3 { grid-template-columns: 1fr; }
       .hero-banner { padding: 28px 20px; }
       .hero-banner h1 { font-size: 28px; }
@@ -1238,7 +1241,7 @@ INDEX_HTML = r"""<!doctype html>
       <nav class="app-sidebar" id="app-sidebar" aria-label="Platform navigation">
         <div class="sidebar-mobile-head">
           <span class="wordmark-text" style="font-size:12.5px;">Menu</span>
-          <button type="button" class="btn btn-outline btn-sm" aria-label="Close navigation" onclick="closeSidebar()">×</button>
+          <button type="button" class="btn btn-outline btn-sm" id="sidebar-close-btn" aria-label="Close navigation" onclick="closeSidebar()">×</button>
         </div>
         <button class="vtab active" data-view="overview" onclick="switchView('overview')">Overview</button>
         <button class="vtab" data-view="missions" onclick="switchView('missions')">Mission Engine</button>
@@ -2544,7 +2547,8 @@ INDEX_HTML = r"""<!doctype html>
     function lockToAccessGate(msg = '', kind = 'warn') {
       AUTH_TOKEN = ''; ACTIVE_WS = ''; CURRENT_USER = null; WORKSPACES = [];
       localStorage.removeItem('kv_token'); localStorage.removeItem('kv_ws');
-      closeInspector(); closeModals();
+      if (window.location.hash) history.replaceState(null, '', window.location.pathname + window.location.search);
+      closeInspector(); closeModals(); closeSidebar();
       document.getElementById('user-popover')?.classList.remove('open');
       document.body.classList.add('auth-locked');
       setGateMode('login');
@@ -2913,15 +2917,22 @@ INDEX_HTML = r"""<!doctype html>
     function toggleSidebar() {
       const sb = document.getElementById('app-sidebar');
       const bd = document.getElementById('sidebar-backdrop');
-      const open = sb.classList.toggle('open');
-      bd.classList.toggle('open', open);
-      document.getElementById('sidebar-toggle-btn')?.setAttribute('aria-expanded', String(open));
+      const willOpen = !sb.classList.contains('open');
+      sb.classList.toggle('open', willOpen);
+      bd.classList.toggle('open', willOpen);
+      document.body.classList.toggle('sidebar-open', willOpen);
+      document.getElementById('sidebar-toggle-btn')?.setAttribute('aria-expanded', String(willOpen));
     }
     function closeSidebar() {
       document.getElementById('app-sidebar')?.classList.remove('open');
       document.getElementById('sidebar-backdrop')?.classList.remove('open');
+      document.body.classList.remove('sidebar-open');
       document.getElementById('sidebar-toggle-btn')?.setAttribute('aria-expanded', 'false');
     }
+    document.getElementById('sidebar-close-btn')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      closeSidebar();
+    });
     function parseHashView() {
       const raw = (window.location.hash || '').replace(/^#\/?/, '').trim();
       const valid = ['overview', 'missions', 'studio', 'agents', 'knowledge', 'memory', 'validation', 'control', 'brand'];
@@ -3474,7 +3485,16 @@ INDEX_HTML = r"""<!doctype html>
     async function deleteDoc(id) {
       const d = CACHED_DOCS.find(x => x.id === id);
       requestConfirm('Remove document?', `“${d?.title || 'This document'}” will be removed from this workspace.`, 'Remove', async () => {
-        try { await api(`/api/knowledge/${encodeURIComponent(id)}`, { method: 'DELETE' }); await loadKnowledge(); toast('Document removed.'); } catch (e) { if (!e.handled) toast(e.message); }
+        try {
+          await api(`/api/knowledge/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          await loadKnowledge();
+          const sr = document.getElementById('kb-search-results');
+          if (sr && sr.innerHTML.trim()) {
+            const q = document.getElementById('kb-query')?.value?.trim();
+            if (q) await searchKb(); else sr.innerHTML = '';
+          }
+          toast('Document removed.');
+        } catch (e) { if (!e.handled) toast(e.message); }
       });
     }
     async function searchKb() {
