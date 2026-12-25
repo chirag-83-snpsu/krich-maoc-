@@ -127,21 +127,62 @@ INDEX_HTML = r"""<!doctype html>
       position: relative;
       z-index: 1;
       min-height: 100vh;
+      width: 100%;
+      max-width: 100%;
       display: flex;
       flex-direction: column;
+      overflow-x: clip;
+    }
+    .shell-body {
+      flex: 1;
+      display: flex;
+      min-width: 0;
+      width: 100%;
+      max-width: 100%;
+      position: relative;
+    }
+    .app-sidebar {
+      width: 224px;
+      flex-shrink: 0;
+      background: rgba(14, 16, 23, 0.96);
+      border-right: 1px solid var(--border);
+      padding: 16px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      position: sticky;
+      top: var(--topbar-h);
+      height: calc(100vh - var(--topbar-h));
+      overflow-y: auto;
+    }
+    .sidebar-mobile-head {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px 12px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.62);
+      z-index: 54;
+    }
+    .sidebar-backdrop.open { display: block; }
+    .mobile-menu-btn { display: none; }
+    .content-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 100%;
       transition: padding-right 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    body.inspector-open main {
-      width: calc(100% - var(--insp-w));
-      margin-left: auto;
-      margin-right: var(--insp-w);
-    }
-    body.inspector-open footer {
-      width: calc(100% - var(--insp-w));
-      margin-right: var(--insp-w);
-    }
-    main, footer {
-      transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), margin-right 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    body.inspector-open .content-col {
+      padding-right: var(--insp-w);
     }
 
     .wordmark-text {
@@ -187,81 +228,63 @@ INDEX_HTML = r"""<!doctype html>
       font-size: 12.5px;
       font-family: inherit;
       width: auto;
-      max-width: 340px;
+      max-width: 100%;
     }
-    .view-nav { border-top: 1px solid var(--border); background: rgba(14, 16, 23, 0.92); }
-    .view-nav-inner {
-      max-width: 1360px;
-      margin: 0 auto;
-      padding: 0 24px;
-      display: flex;
-      gap: 2px;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .view-nav-inner::-webkit-scrollbar { display: none; }
     .vtab {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 9px;
       border: none;
       background: transparent;
-      color: var(--text-muted);
+      color: var(--text-secondary);
       font-family: inherit;
-      font-size: 12.5px;
+      font-size: 13.5px;
       font-weight: 500;
-      padding: 10px 13px;
+      padding: 10px 12px;
+      border-radius: 8px;
       cursor: pointer;
       white-space: nowrap;
-      border-bottom: 2px solid transparent;
-      transition: color 0.16s, border-color 0.16s;
+      text-align: left;
+      position: relative;
+      transition: color 0.14s, background-color 0.14s;
     }
-    .vtab:hover { color: var(--text); }
-    .vtab.active { color: var(--silver-light); border-bottom-color: var(--violet); }
-    .scroll-progress {
-      height: 2px;
-      width: 100%;
-      background: transparent;
-      overflow: hidden;
+    .vtab:hover { color: var(--silver-light); background: rgba(255, 255, 255, 0.04); }
+    .vtab.active { color: var(--silver-light); background: var(--violet-soft); }
+    .vtab.active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 7px;
+      bottom: 7px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--violet);
     }
-    .scroll-progress-bar {
-      height: 100%;
-      width: 100%;
-      transform-origin: left center;
-      transform: scaleX(0);
-      background: linear-gradient(90deg, var(--violet-strong), var(--violet), var(--silver-mid));
-      transition: transform 0.08s linear;
-    }
+    .scroll-progress { display: none; }
+    .scroll-progress-bar { display: none; }
 
-    /* Main Layout */
+    /* Main Layout — One dedicated view at a time */
     main {
       flex: 1;
       width: 100%;
-      max-width: 1360px;
+      max-width: 1240px;
+      min-width: 0;
       margin: 0 auto;
-      padding: 26px 24px 72px;
+      padding: 26px 24px 48px;
     }
     .view {
+      display: none;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .view.active {
       display: block;
-      scroll-margin-top: calc(var(--topbar-h) + 20px);
+      animation: step-in 0.18s ease;
     }
-    .view + .view {
-      margin-top: 72px;
-      padding-top: 52px;
-      border-top: 1px solid rgba(226, 232, 240, 0.11);
-    }
-    .scroll-cue {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 22px;
-      padding: 8px 14px;
-      border-radius: 9999px;
-      border: 1px solid var(--border);
-      background: rgba(14, 16, 23, 0.72);
-      color: var(--text-muted);
-      font-size: 12px;
-      cursor: pointer;
-      transition: border-color 0.16s, color 0.16s;
-    }
-    .scroll-cue:hover { border-color: var(--violet-border); color: var(--silver-light); }
+    .scroll-cue { display: none; }
+    .inspector-drawer { max-width: 100vw; }
+    .md-hr { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
 
     /* Buttons & Badges */
     .btn {
@@ -1070,8 +1093,7 @@ INDEX_HTML = r"""<!doctype html>
       .kb-sticky-col { position: sticky; top: calc(var(--topbar-h) + 18px); }
     }
     @media (max-width: 1279px) {
-      body.inspector-open main { width: 100%; margin-right: auto; }
-      body.inspector-open footer { width: 100%; margin-right: 0; }
+      body.inspector-open .content-col { padding-right: 0; }
     }
     @media (max-width: 1100px) {
       .hero-grid, .workbench, .split { grid-template-columns: 1fr; }
@@ -1081,15 +1103,34 @@ INDEX_HTML = r"""<!doctype html>
       .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    @media (max-width: 780px) {
+    @media (max-width: 820px) {
+      .mobile-menu-btn { display: inline-flex; }
+      .sidebar-mobile-head { display: flex; }
+      .app-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        height: 100vh;
+        z-index: 55;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: 12px 0 36px rgba(0, 0, 0, 0.6);
+        padding-top: 16px;
+      }
+      .app-sidebar.open { transform: translateX(0); }
       .grid-2, .index-grid, .grid-4, .grid-3 { grid-template-columns: 1fr; }
-      .hero-banner { padding: 30px 22px; }
-      .hero-banner h1 { font-size: 31px; }
-      .topbar-inner { padding: 10px 14px; }
-      main { padding: 18px 14px 56px; }
+      .hero-banner { padding: 28px 20px; }
+      .hero-banner h1 { font-size: 28px; }
+      .topbar-inner { padding: 10px 12px; gap: 8px; }
+      main { padding: 18px 12px 44px; }
+      .ws-select { width: 100%; }
+      .inspector-drawer { width: min(360px, 100vw); }
     }
     @media (max-width: 560px) {
       .team-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .ws-controls { width: 100%; justify-content: flex-start; }
+      .user-popover { position: fixed; top: auto; left: 12px; right: 12px; bottom: auto; margin-top: 6px; min-width: 0; }
     }
     @media (prefers-reduced-motion: reduce) {
       .px-layer, .hero-orbit, .hero-copy-col, .hero-panel, [data-parallax] { transform: none !important; }
@@ -1162,18 +1203,20 @@ INDEX_HTML = r"""<!doctype html>
   </div>
 
   <div class="app-shell">
-    <!-- Sticky Header + Scroll Progress -->
+    <!-- Compact Top Bar -->
     <header class="topbar" id="topbar">
       <div class="topbar-inner">
-        <a href="#" class="brand-link" onclick="switchView('overview');return false;">
-          <img src="/brand/krichvora-mark-dark.svg" alt="" width="26" height="26" />
-          <span class="wordmark-text">KRICHVORA</span>
-          <span class="badge violet">AI Workforce</span>
-        </a>
+        <div class="row" style="gap:10px;min-width:0;flex-wrap:nowrap;">
+          <button type="button" class="btn btn-outline btn-sm mobile-menu-btn" id="sidebar-toggle-btn" aria-label="Toggle navigation" aria-expanded="false" onclick="toggleSidebar()">☰</button>
+          <a href="#overview" class="brand-link" onclick="switchView('overview');return false;">
+            <img src="/brand/krichvora-mark-dark.svg" alt="" width="26" height="26" />
+            <span class="wordmark-text">KRICHVORA</span>
+          </a>
+        </div>
         <div class="ws-controls">
           <select id="ws-select" class="ws-select" onchange="onSwitchWorkspace()" aria-label="Active workspace"></select>
           <span class="badge" id="role-badge">owner</span>
-          <button class="btn btn-outline btn-sm" id="insp-toggle-btn" onclick="toggleInspector()">Tool Guide</button>
+          <button class="btn btn-outline btn-sm" id="insp-toggle-btn" aria-label="Help and tool guide" onclick="toggleInspector()">? Guide</button>
           <button class="btn btn-outline btn-sm" onclick="openWsModal()">+ Workspace</button>
           <div class="user-menu-wrap">
             <button class="btn btn-outline btn-sm" id="auth-btn" aria-haspopup="dialog" aria-expanded="false" onclick="toggleUserMenu()">Account ▾</button>
@@ -1188,23 +1231,27 @@ INDEX_HTML = r"""<!doctype html>
           </div>
         </div>
       </div>
-      <nav class="view-nav" aria-label="Platform navigation">
-        <div class="view-nav-inner">
-          <button class="vtab active" data-view="overview" onclick="switchView('overview')">Overview</button>
-          <button class="vtab" data-view="missions" onclick="switchView('missions')">Mission Engine</button>
-          <button class="vtab" data-view="studio" onclick="switchView('studio')">Workforce Studio</button>
-          <button class="vtab" data-view="agents" onclick="switchView('agents')">Agents &amp; Registry</button>
-          <button class="vtab" data-view="knowledge" onclick="switchView('knowledge')">Knowledge &amp; Search</button>
-          <button class="vtab" data-view="memory" onclick="switchView('memory')">Memory</button>
-          <button class="vtab" data-view="validation" onclick="switchView('validation')">Validation (P3)</button>
-          <button class="vtab" data-view="control" onclick="switchView('control')">Control Center</button>
-          <button class="vtab" data-view="brand" onclick="switchView('brand')">Brand System</button>
-        </div>
-      </nav>
-      <div class="scroll-progress"><div class="scroll-progress-bar" id="scroll-progress-bar"></div></div>
     </header>
 
-    <main>
+    <div class="shell-body">
+      <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="closeSidebar()"></div>
+      <nav class="app-sidebar" id="app-sidebar" aria-label="Platform navigation">
+        <div class="sidebar-mobile-head">
+          <span class="wordmark-text" style="font-size:12.5px;">Menu</span>
+          <button type="button" class="btn btn-outline btn-sm" aria-label="Close navigation" onclick="closeSidebar()">×</button>
+        </div>
+        <button class="vtab active" data-view="overview" onclick="switchView('overview')">Overview</button>
+        <button class="vtab" data-view="missions" onclick="switchView('missions')">Mission Engine</button>
+        <button class="vtab" data-view="studio" onclick="switchView('studio')">Workforce Studio</button>
+        <button class="vtab" data-view="agents" onclick="switchView('agents')">Agents &amp; Registry</button>
+        <button class="vtab" data-view="knowledge" onclick="switchView('knowledge')">Knowledge &amp; Search</button>
+        <button class="vtab" data-view="memory" onclick="switchView('memory')">Memory</button>
+        <button class="vtab" data-view="validation" onclick="switchView('validation')">Validation (P3)</button>
+        <button class="vtab" data-view="control" onclick="switchView('control')">Control Center</button>
+        <button class="vtab" data-view="brand" onclick="switchView('brand')">Brand System</button>
+      </nav>
+      <div class="content-col">
+        <main>
       <!-- 1. OVERVIEW -->
       <section class="view active" id="view-overview">
         <div class="hero-banner">
@@ -1357,9 +1404,6 @@ INDEX_HTML = r"""<!doctype html>
             <span class="section-hint">Click any card to see how it works on the right side</span>
           </div>
           <div class="grid-3" id="overview-tools-grid"></div>
-          <div style="text-align:center;">
-            <button class="scroll-cue" onclick="switchView('missions')">Keep scrolling for Mission Engine ↓</button>
-          </div>
         </div>
       </section>
 
@@ -2006,17 +2050,19 @@ INDEX_HTML = r"""<!doctype html>
       </section>
     </main>
 
-    <footer>
-      <div class="footer-inner">
-        <span><strong>KRICHVORA</strong> — AI Workforce Platform</span>
-        <div class="row">
-          <a href="/about" class="public-link">About &amp; FAQ</a>
-          <a href="/privacy" class="public-link">Privacy Policy</a>
-          <a href="/terms" class="public-link">Terms</a>
-          <a href="/contact" class="public-link">Contact</a>
-        </div>
+        <footer>
+          <div class="footer-inner">
+            <span><strong>KRICHVORA</strong> — AI Workforce Platform</span>
+            <div class="row">
+              <a href="/about" class="public-link">About &amp; FAQ</a>
+              <a href="/privacy" class="public-link">Privacy Policy</a>
+              <a href="/terms" class="public-link">Terms</a>
+              <a href="/contact" class="public-link">Contact</a>
+            </div>
+          </div>
+        </footer>
       </div>
-    </footer>
+    </div>
   </div>
 
   <!-- Right-Side Interactive Tool Inspector Drawer -->
@@ -2864,26 +2910,48 @@ INDEX_HTML = r"""<!doctype html>
         }
       });
     }
-    function scheduleParallax() {
-      if (!pxTicking) { pxTicking = true; requestAnimationFrame(updateParallax); }
+    function toggleSidebar() {
+      const sb = document.getElementById('app-sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      const open = sb.classList.toggle('open');
+      bd.classList.toggle('open', open);
+      document.getElementById('sidebar-toggle-btn')?.setAttribute('aria-expanded', String(open));
     }
-    function setupRevealObserver() {
-      if (REDUCED_MOTION || !('IntersectionObserver' in window)) return;
-      const io = new IntersectionObserver((entries) => {
-        entries.forEach(en => {
-          if (en.isIntersecting) { en.target.classList.remove('pre'); io.unobserve(en.target); }
-        });
-      }, { threshold: 0.06, rootMargin: '0px 0px -20px 0px' });
-      document.querySelectorAll('.reveal').forEach(el => {
-        const rect = el.getBoundingClientRect();
-        if (rect.top > window.innerHeight * 0.98) { el.classList.add('pre'); io.observe(el); }
-      });
+    function closeSidebar() {
+      document.getElementById('app-sidebar')?.classList.remove('open');
+      document.getElementById('sidebar-backdrop')?.classList.remove('open');
+      document.getElementById('sidebar-toggle-btn')?.setAttribute('aria-expanded', 'false');
     }
+    function parseHashView() {
+      const raw = (window.location.hash || '').replace(/^#\/?/, '').trim();
+      const valid = ['overview', 'missions', 'studio', 'agents', 'knowledge', 'memory', 'validation', 'control', 'brand'];
+      return valid.includes(raw) ? raw : 'overview';
+    }
+    function updateScrollSpy() { /* Disabled: each view is now its own dedicated screen. */ }
+    function updateParallax() { pxTicking = false; }
+    function scheduleParallax() {}
+    function setupRevealObserver() { document.querySelectorAll('.reveal.pre').forEach(el => el.classList.remove('pre')); }
 
-    window.addEventListener('scroll', scheduleParallax, { passive: true });
-    window.addEventListener('resize', () => { syncTopbarHeight(); scheduleParallax(); });
+    window.addEventListener('resize', () => { syncTopbarHeight(); if (window.innerWidth > 820) closeSidebar(); });
+    window.addEventListener('hashchange', () => {
+      if (!CURRENT_USER) return;
+      const next = parseHashView();
+      if (next !== ACTIVE_SECTION) switchView(next);
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.user-menu-wrap')) {
+        document.getElementById('user-popover')?.classList.remove('open');
+        document.getElementById('auth-btn')?.setAttribute('aria-expanded', 'false');
+      }
+    });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeInspector(); closeModals(); }
+      if (e.key === 'Escape') {
+        closeConfirm();
+        document.getElementById('user-popover')?.classList.remove('open');
+        closeInspector();
+        closeModals();
+        closeSidebar();
+      }
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
         const id = document.activeElement?.id;
         if (['wf-prompt', 'em-body', 'em-subject', 'em-author'].includes(id)) { e.preventDefault(); startWfStream(); }
@@ -2914,6 +2982,7 @@ INDEX_HTML = r"""<!doctype html>
         if (!line) { closeList(); continue; }
         const bm = line.match(/^\u0000BLOCK(\d+)\u0000$/);
         if (bm) { closeList(); html += blocks[Number(bm[1])]; continue; }
+        if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(line)) { closeList(); html += '<hr class="md-hr" />'; continue; }
         if (line.startsWith('### ')) { closeList(); html += `<h3>${fmtInline(line.slice(4))}</h3>`; continue; }
         if (line.startsWith('## ')) { closeList(); html += `<h2>${fmtInline(line.slice(3))}</h2>`; continue; }
         if (line.startsWith('# ')) { closeList(); html += `<h1>${fmtInline(line.slice(2))}</h1>`; continue; }
@@ -2925,20 +2994,26 @@ INDEX_HTML = r"""<!doctype html>
       return html;
     }
 
-    /* ---- Single-Page Smooth Navigation (Scroll-Spy Synced) ---- */
+    /* ---- Dedicated Separate-View Navigation (Hash-Routed) ---- */
     function switchView(name) {
-      setActiveTab(name);
-      const target = document.getElementById(`view-${name}`);
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-      if (name === 'missions') loadMissions();
-      if (name === 'studio') refreshThreads();
-      if (name === 'agents') loadAgents();
-      if (name === 'knowledge') loadKnowledge();
-      if (name === 'memory') loadMemory();
-      if (name === 'validation') loadValidation();
-      if (name === 'control') loadControlCenter();
+      const valid = ['overview', 'missions', 'studio', 'agents', 'knowledge', 'memory', 'validation', 'control', 'brand'];
+      const targetName = valid.includes(name) ? name : 'overview';
+      setActiveTab(targetName);
+      document.querySelectorAll('main > section.view').forEach(sec => {
+        sec.classList.toggle('active', sec.id === `view-${targetName}`);
+      });
+      closeInspector();
+      closeSidebar();
+      document.getElementById('user-popover')?.classList.remove('open');
+      if (window.location.hash !== `#${targetName}`) history.replaceState(null, '', `#${targetName}`);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      if (targetName === 'missions') loadMissions();
+      if (targetName === 'studio') refreshThreads();
+      if (targetName === 'agents') loadAgents();
+      if (targetName === 'knowledge') loadKnowledge();
+      if (targetName === 'memory') loadMemory();
+      if (targetName === 'validation') loadValidation();
+      if (targetName === 'control') loadControlCenter();
     }
 
     function openWsModal() { document.getElementById('ws-modal').classList.add('open'); }
@@ -3007,8 +3082,7 @@ INDEX_HTML = r"""<!doctype html>
       }
       await refreshAll();
       syncTopbarHeight();
-      setupRevealObserver();
-      updateParallax();
+      switchView(parseHashView());
     }
 
     function renderWorkspaceSelector() {
