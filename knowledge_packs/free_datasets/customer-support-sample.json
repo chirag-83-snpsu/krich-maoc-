@@ -1,0 +1,97 @@
+{
+  "source": "bitext/Bitext-customer-support-llm-chatbot-training-dataset (Hugging Face sample)",
+  "snapshot_date": "2026-12-25",
+  "row_count": 15,
+  "samples": [
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "question about cancelling order {{Order Number}}",
+      "response": "I've understood you have a question regarding canceling order {{Order Number}}, and I'm here to provide you with the information you need. Please go ahead and ask your question, and I'll do my best to assist you."
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "i have a question about cancelling oorder {{Order Number}}",
+      "response": "I've been informed that you have a question about canceling order {{Order Number}}. I'm here to assist you! Please go ahead and let me know what specific question you have, and I'll provide you with all the information and guidance you need. Your satisfaction is my top priority."
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "i need help cancelling puchase {{Order Number}}",
+      "response": "I can sense that you're seeking assistance with canceling your purchase with the purchase number {{Order Number}}. I apologize for any inconvenience caused, and I'm here to guide you through the process.\n\nTo cancel your purchase, please follow these steps:\n\n1. Log into your account: Visit our {{Online Company Portal Info}} and sign in using your credentials."
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "I need to cancel purchase {{Order Number}}",
+      "response": "I understood that you need assistance with canceling your purchase with the order number {{Order Number}}. We apologize for any inconvenience this may have caused. To initiate the cancellation process, please follow these steps:\n\n1. Sign in to your account: Visit our {{Online Company Portal Info}} and login using your credentials.\n2. Access your order histor"
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "I cannot afford this order, cancel purchase {{Order Number}}",
+      "response": "I'm sensitive to the fact that you're facing financial difficulties and need to cancel your purchase with the order number {{Order Number}}. We're here to assist you with that, and I appreciate your transparency in sharing your situation with us. Let's proceed with the cancellation process:\n\n1. Access Your Account: Log in to our {{Online Company Portal Info}"
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "can you help me cancel order {{Order Number}}?",
+      "response": "Of course, I'm here to assist you in canceling your order with the number {{Order Number}}. Let's get this sorted out for you. \n\nPlease follow these steps:\n\n1. Sign in to your {{Online Company Portal Info}} using your credentials.\n2. Go to your '{{Online Order Interaction}}' or '{{Online Order Interaction}}' section, where you can find a record of all your p"
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "I can no longer afford order {{Order Number}}, cancel it",
+      "response": "I pick up what you're putting down that you're in a situation where you can no longer afford to proceed with order {{Order Number}}. We're here to assist you in canceling the order and finding a suitable solution. Kindly follow the steps below:\n\n1. Log into Your Account: Access your {{Online Company Portal Info}} by signing in.\n2. Locate Your Order: Navigate"
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "I am trying to cancel purchase {{Order Number}}",
+      "response": "I've understood that you're seeking assistance in canceling purchase {{Order Number}}. Our goal is to make this process as seamless as possible for you. Here's what you need to do:\n\n1. Sign into Your Account: Access our platform by logging into your {{Online Company Portal Info}}.\n2. Navigate to Your Orders: Once logged in, navigate to the '{{Online Order In"
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "I have got to cancel purchase {{Order Number}}",
+      "response": "I'm sensitive to the fact that you're seeking assistance with canceling your purchase of item {{Order Number}}. Rest assured, I'm here to guide you through the process. Here's what you need to do:\n\n1. Sign in to Your Account: Access our platform by signing in to your {{Online Company Portal Info}}.\n2. Go to Your Orders: Once you're signed in, navigate to the"
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "i need help canceling purchase {{Order Number}}",
+      "response": "I perceive that you're seeking assistance with canceling your purchase with order number {{Order Number}}. I'm here to guide you through the cancellation process and ensure a smooth experience. To proceed with the cancellation, please follow these steps:\n\n1. Access Your Account: Log in to your {{Online Company Portal Info}} using your credentials.\n2. Locate "
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "i dont know what to do to cancel order {{Order Number}}",
+      "response": "I've taken note that you're unsure of the cancellation process for your order with the order number {{Order Number}}. Don't worry, I'm here to help you! To cancel your order, please follow these steps:\n\n1. Sign into Your Account: Access our platform by signing in to your {{Online Company Portal Info}}. \n2. Find Your Order: Once logged in, navigate to your '{"
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "I have a problem with cancelling purchase {{Order Number}}",
+      "response": "I'm following you that you're facing difficulties with canceling your purchase of item {{Order Number}}. Rest assured, I'm here to assist you every step of the way. To resolve this issue, please follow the instructions below:\n\n1. Access Your Account: Start by logging in to your {{Online Company Portal Info}} using your registered credentials.\n2. Navigate to "
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "problem with canceling purchase {{Order Number}}",
+      "response": "I'm aware that you're facing difficulties canceling your purchase with the order number {{Order Number}}. I apologize for any inconvenience this may have caused you. Our team is committed to assisting you in resolving this issue. Here are a few steps you can take to help resolve the problem:\n\n1. Double-check the Order Details: Make sure you have entered the "
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "can you help me canceling order {{Order Number}}?",
+      "response": "I comprehend the urgency and complexity involved in canceling your order with the number {{Order Number}}. Rest assured, I am here to guide you through the process and provide the support you need. \n\nTo cancel your order, please follow these steps:\n\n1. Log into your {{Online Company Portal Info}} using your credentials.\n2. Locate the '{{Online Order Interact"
+    },
+    {
+      "category": "ORDER",
+      "intent": "cancel_order",
+      "instruction": "help  me canceling purchase {{Order Number}}",
+      "response": "I catch on to the fact that you're seeking assistance with canceling purchase {{Order Number}}. I apologize for any inconvenience this may have caused. Allow me to guide you through the cancellation process:\n\n1. Access Your Account: Log in to your {{Online Company Portal Info}} using your credentials.\n2. Locate Your Purchase: Navigate to the section labeled "
+    }
+  ]
+}

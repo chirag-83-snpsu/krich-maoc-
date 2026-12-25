@@ -727,8 +727,9 @@ INDEX_HTML = r"""<!doctype html>
             <div class="eyebrow">One-Click Starter Packs</div>
             <p style="margin-bottom:8px;">Idempotently load free, curated packs into the active workspace only:</p>
             <div class="row">
-              <button class="btn btn-outline btn-sm" onclick="loadStarterPack('sops')">Load Business SOPs</button>
-              <button class="btn btn-outline btn-sm" onclick="loadStarterPack('product_docs')">Load KRICHVORA Docs</button>
+              <button class="btn btn-outline btn-sm" onclick="loadStarterPack('sops')">Business SOPs</button>
+              <button class="btn btn-outline btn-sm" onclick="loadStarterPack('product_docs')">KRICHVORA Docs</button>
+              <button class="btn btn-outline btn-sm" onclick="loadStarterPack('free_datasets')">Free Datasets (8)</button>
               <button class="btn btn-primary btn-sm" onclick="loadStarterPack('all')">Load All Packs</button>
             </div>
           </div>
@@ -787,6 +788,32 @@ INDEX_HTML = r"""<!doctype html>
           <button class="preset-chip" onclick="document.getElementById('paper-q').value='AI agent evaluation benchmarks';searchPapers()">Agent evals</button>
         </div>
         <div id="paper-results"></div>
+      </div>
+
+      <!-- Live Public Data Hub (Europe PMC, Hacker News, RSS/Atom, World Bank, SEC EDGAR) -->
+      <div class="card section-block">
+        <div class="eyebrow">Live Zero-Key Public Data Feeds</div>
+        <h3>Europe PMC, Hacker News, RSS, World Bank &amp; SEC EDGAR</h3>
+        <p style="margin-bottom:10px;">Fetch live open-access research, startup trends, syndication feeds, macroeconomic stats, or public filings and save any item directly to your Knowledge Base.</p>
+        <div class="row" style="margin-bottom:10px;">
+          <select id="live-src" style="width:190px;" onchange="setLivePlaceholder()">
+            <option value="hackernews">Hacker News Top</option>
+            <option value="europepmc">Europe PMC Papers</option>
+            <option value="rss">RSS / Atom Feed</option>
+            <option value="worldbank">World Bank Open Data</option>
+            <option value="sec">SEC EDGAR Filings</option>
+          </select>
+          <input id="live-q" placeholder="Optional title filter (leave blank for top stories)" style="flex:1;" />
+          <button class="btn btn-accent btn-sm" onclick="fetchLiveData()">Fetch Live</button>
+        </div>
+        <div class="presets" style="margin-top:0;">
+          <button class="preset-chip" onclick="quickLive('hackernews','')">HN Top Stories</button>
+          <button class="preset-chip" onclick="quickLive('europepmc','artificial intelligence agents')">Europe PMC: AI</button>
+          <button class="preset-chip" onclick="quickLive('rss','langchain')">RSS: LangChain Blog</button>
+          <button class="preset-chip" onclick="quickLive('worldbank','IND NY.GDP.MKTP.CD')">World Bank: India GDP</button>
+          <button class="preset-chip" onclick="quickLive('sec','MSFT')">SEC: MSFT Filings</button>
+        </div>
+        <div id="live-results"></div>
       </div>
     </section>
 
@@ -1504,6 +1531,42 @@ INDEX_HTML = r"""<!doctype html>
         const content = `# ${p.title}\n\nSource: ${p.source} (${p.year || 'n.d.'})\nAuthors: ${(p.authors||[]).join(', ')}\nURL: ${p.url}\n\n## Summary\n${p.snippet || ''}`;
         await api('/api/knowledge', { method: 'POST', body: JSON.stringify({ title: `${p.source.toUpperCase()}: ${p.title}`, source_type: 'research', content }) });
         await loadKnowledge(); toast('Paper saved to active workspace Knowledge Base.');
+      } catch (e) { toast(e.message); }
+    }
+    let LAST_LIVE = [];
+    function setLivePlaceholder() {
+      const src = document.getElementById('live-src').value;
+      const map = {
+        hackernews: 'Optional title filter (leave blank for top stories)',
+        europepmc: 'Search query (e.g., clinical AI workflow)',
+        rss: 'Preset (hn, python, langchain) or public RSS/Atom URL',
+        worldbank: 'COUNTRY INDICATOR (e.g., WLD NY.GDP.MKTP.CD or IND)',
+        sec: 'Ticker or CIK (e.g., AAPL, MSFT, GOOGL, NVDA)',
+      };
+      document.getElementById('live-q').placeholder = map[src] || 'Query';
+    }
+    function quickLive(src, q) {
+      document.getElementById('live-src').value = src;
+      document.getElementById('live-q').value = q;
+      setLivePlaceholder();
+      fetchLiveData();
+    }
+    async function fetchLiveData() {
+      const box = document.getElementById('live-results'); box.innerHTML = '<p>Fetching live public data…</p>';
+      try {
+        const r = await api('/api/research/live', { method: 'POST', body: JSON.stringify({ source: document.getElementById('live-src').value, query: document.getElementById('live-q').value }) });
+        LAST_LIVE = r.results || [];
+        box.innerHTML = LAST_LIVE.length
+          ? LAST_LIVE.map((item, idx) => `<div class="list-item"><div><a href="${esc(item.url)}" target="_blank" rel="noopener" style="color:var(--silver-light);font-weight:600;text-decoration:none;">${esc(item.title)}</a><div class="meta"><span class="badge violet" style="margin-right:6px;">${esc(item.source)}</span>${esc(item.meta || '')}<br/>${esc(item.snippet || '')}</div></div><button class="btn btn-outline btn-sm" onclick="saveLiveToKb(${idx})">Save to KB</button></div>`).join('')
+          : '<p>No items returned from that feed.</p>';
+      } catch (e) { box.innerHTML = `<p>${esc(e.message)}</p>`; }
+    }
+    async function saveLiveToKb(idx) {
+      const item = LAST_LIVE[idx]; if (!item) return;
+      try {
+        const content = `# ${item.title}\n\nSource: ${item.meta || item.source}\nURL: ${item.url}\n\n${item.snippet || ''}`;
+        await api('/api/knowledge', { method: 'POST', body: JSON.stringify({ title: `${item.source.toUpperCase()}: ${item.title}`, source_type: 'live_data', content }) });
+        await loadKnowledge(); toast('Saved live item to workspace Knowledge Base.');
       } catch (e) { toast(e.message); }
     }
 

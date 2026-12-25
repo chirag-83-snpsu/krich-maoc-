@@ -1,0 +1,69 @@
+{
+  "source": "World Bank Open Data API (Public Domain / CC BY 4.0)",
+  "snapshot_date": "2026-12-25",
+  "records": [
+    {
+      "title": "World \u2014 GDP (current US$) (2025)",
+      "url": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=WLD",
+      "meta": "World Bank Open Data \u00b7 2025",
+      "snippet": "Value: 118,618,878,739,043.00 (NY.GDP.MKTP.CD)",
+      "source": "worldbank"
+    },
+    {
+      "title": "World \u2014 GDP (current US$) (2024)",
+      "url": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=WLD",
+      "meta": "World Bank Open Data \u00b7 2024",
+      "snippet": "Value: 111,929,253,908,205.00 (NY.GDP.MKTP.CD)",
+      "source": "worldbank"
+    },
+    {
+      "title": "World \u2014 GDP (current US$) (2023)",
+      "url": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=WLD",
+      "meta": "World Bank Open Data \u00b7 2023",
+      "snippet": "Value: 107,497,875,590,360.00 (NY.GDP.MKTP.CD)",
+      "source": "worldbank"
+    },
+    {
+      "title": "India \u2014 GDP (current US$) (2025)",
+      "url": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=IND",
+      "meta": "World Bank Open Data \u00b7 2025",
+      "snippet": "Value: 3,908,963,178,796.46 (NY.GDP.MKTP.CD)",
+      "source": "worldbank"
+    },
+    {
+      "title": "India \u2014 GDP (current US$) (2024)",
+      "url": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=IND",
+      "meta": "World Bank Open Data \u00b7 2024",
+      "snippet": "Value: 3,759,774,813,082.04 (NY.GDP.MKTP.CD)",
+      "source": "worldbank"
+    },
+    {
+      "title": "India \u2014 GDP (current US$) (2023)",
+      "url": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=IND",
+      "meta": "World Bank Open Data \u00b7 2023",
+      "snippet": "Value: 3,511,701,744,072.44 (NY.GDP.MKTP.CD)",
+      "source": "worldbank"
+    },
+    {
+      "title": "United States \u2014 GDP (current US$) (2025)",
+      "url": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=USA",
+      "meta": "World Bank Open Data \u00b7 2025",
+      "snippet": "Value: 30,769,700,000,000.00 (NY.GDP.MKTP.CD)",
+      "source": "worldbank"
+    },
+    {
+      "title": "United States \u2014 GDP (current US$) (2024)",
+      "url": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=USA",
+      "meta": "World Bank Open Data \u00b7 2024",
+      "snippet": "Value: 29,298,013,000,000.00 (NY.GDP.MKTP.CD)",
+      "source": "worldbank"
+    },
+    {
+      "title": "United States \u2014 GDP (current US$) (2023)",
+      "url": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=USA",
+      "meta": "World Bank Open Data \u00b7 2023",
+      "snippet": "Value: 27,811,517,000,000.00 (NY.GDP.MKTP.CD)",
+      "source": "worldbank"
+    }
+  ]
+}

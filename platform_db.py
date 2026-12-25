@@ -83,6 +83,13 @@ INTEGRATION_CATALOG: list[dict[str, Any]] = [
         "description": "Zero-key live search across open-access preprints (arXiv) and scholarly metadata (OpenAlex).",
         "default_scopes": ["papers:read", "citations:read"],
     },
+    {
+        "key": "live_feeds",
+        "name": "Public Live Data Feeds",
+        "category": "Live Data",
+        "description": "Zero-key Europe PMC, Hacker News, RSS/Atom feeds, World Bank Open Data, and SEC EDGAR filings.",
+        "default_scopes": ["feeds:read", "public_data:read"],
+    },
 ]
 
 # Ready-made agent library (FR-07)

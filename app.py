@@ -69,6 +69,13 @@ from runtime import (
 )
 from scripts.run_evals import run_evals
 from utils.free_search import search_web_raw
+from utils.live_sources import (
+    fetch_hackernews_top,
+    fetch_rss_feed,
+    fetch_sec_edgar_filings,
+    fetch_worldbank_indicator,
+    search_europepmc,
+)
 from utils.research_sources import search_papers
 from utils.models import get_active_provider_info
 from utils.utils import extract_text
@@ -436,10 +443,39 @@ async def api_knowledge_load_pack(request: Request) -> JSONResponse:
         return denied
     data = await request.json()
     pack = str(data.get("pack", "all")).strip().lower()
-    if pack not in ("sops", "business_sops", "product_docs", "docs", "all"):
-        return JSONResponse({"error": "Pack must be 'sops', 'product_docs', or 'all'."}, status_code=400)
+    if pack not in ("sops", "business_sops", "product_docs", "docs", "free_datasets", "datasets", "all"):
+        return JSONResponse({"error": "Pack must be 'sops', 'product_docs', 'free_datasets', or 'all'."}, status_code=400)
     res = load_pack_into_workspace(ctx["workspace_id"], pack=pack, actor=ctx["user"]["email"], role=ctx["role"])
     return JSONResponse(res)
+
+
+async def api_research_live(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    if not is_integration_connected(ctx["workspace_id"], "live_feeds"):
+        return JSONResponse({"error": "Public Live Data Feeds integration is revoked in this workspace."}, status_code=403)
+    data = await request.json()
+    source = str(data.get("source", "hackernews")).strip().lower()
+    query = str(data.get("query", "")).strip()
+    try:
+        if source == "europepmc":
+            results = search_europepmc(query or "artificial intelligence agents", max_results=5)
+        elif source == "hackernews":
+            results = fetch_hackernews_top(limit=6, query=query)
+        elif source == "rss":
+            results = fetch_rss_feed(query or "hn", limit=6)
+        elif source == "worldbank":
+            parts = (query or "WLD").split()
+            country = parts[0] if parts else "WLD"
+            indicator = parts[1] if len(parts) > 1 else "NY.GDP.MKTP.CD"
+            results = fetch_worldbank_indicator(country, indicator, limit=5)
+        elif source == "sec":
+            results = fetch_sec_edgar_filings(query or "AAPL", limit=5)
+        else:
+            return JSONResponse({"error": "source must be europepmc, hackernews, rss, worldbank, or sec."}, status_code=400)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    log_audit(ctx["workspace_id"], ctx["user"]["email"], ctx["role"], "research.live_fetched", "live_feeds", source, {"query": query[:120], "count": len(results)})
+    return JSONResponse({"source": source, "query": query, "count": len(results), "results": results})
 
 
 async def api_research_papers(request: Request) -> JSONResponse:
@@ -761,8 +797,9 @@ app = Starlette(
         Route("/api/knowledge/load-pack", api_knowledge_load_pack, methods=["POST"]),
         Route("/api/knowledge/search", api_knowledge_search, methods=["POST"]),
         Route("/api/knowledge/{doc_id}", api_knowledge_delete, methods=["DELETE"]),
-        # Live Academic & Market Research (arXiv + OpenAlex)
+        # Live Academic & Market Research (arXiv + OpenAlex + EuropePMC/HN/RSS/WorldBank/SEC)
         Route("/api/research/papers", api_research_papers, methods=["POST"]),
+        Route("/api/research/live", api_research_live, methods=["POST"]),
         # Integrations (FR-09, FR-20)
         Route("/api/integrations", api_integrations_list),
         Route("/api/integrations/{key}", api_integration_update, methods=["PATCH"]),

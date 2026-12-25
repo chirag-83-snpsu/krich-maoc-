@@ -1,0 +1,48 @@
+{
+  "source": "U.S. SEC EDGAR Submissions API (Public Domain)",
+  "snapshot_date": "2026-12-25",
+  "records": [
+    {
+      "title": "Apple Inc. \u2014 Form 4 (2026-12-23)",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000114036126049485/xslF345X06/form4.xml",
+      "meta": "SEC EDGAR \u00b7 CIK 0000320193",
+      "snippet": "Filing description: FORM 4. Public Domain US SEC filing.",
+      "source": "sec"
+    },
+    {
+      "title": "Apple Inc. \u2014 Form 144 (2026-12-22)",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000195004726012600/xsl144X01/primary_doc.xml",
+      "meta": "SEC EDGAR \u00b7 CIK 0000320193",
+      "snippet": "Filing description: . Public Domain US SEC filing.",
+      "source": "sec"
+    },
+    {
+      "title": "Apple Inc. \u2014 Form 4 (2026-12-17)",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000114036126048649/xslF345X06/form4.xml",
+      "meta": "SEC EDGAR \u00b7 CIK 0000320193",
+      "snippet": "Filing description: FORM 4. Public Domain US SEC filing.",
+      "source": "sec"
+    },
+    {
+      "title": "MICROSOFT CORP \u2014 Form 4 (2026-12-15)",
+      "url": "https://www.sec.gov/Archives/edgar/data/789019/000078901926000292/xslF345X06/form4.xml",
+      "meta": "SEC EDGAR \u00b7 CIK 0000789019",
+      "snippet": "Filing description: STATEMENT OF CHANGES IN BENEFICIAL OWNERSHIP OF SECURITIES. Public Domain US SEC filing.",
+      "source": "sec"
+    },
+    {
+      "title": "MICROSOFT CORP \u2014 Form 4 (2026-12-15)",
+      "url": "https://www.sec.gov/Archives/edgar/data/789019/000078901926000291/xslF345X06/form4.xml",
+      "meta": "SEC EDGAR \u00b7 CIK 0000789019",
+      "snippet": "Filing description: STATEMENT OF CHANGES IN BENEFICIAL OWNERSHIP OF SECURITIES. Public Domain US SEC filing.",
+      "source": "sec"
+    },
+    {
+      "title": "MICROSOFT CORP \u2014 Form 3 (2026-12-15)",
+      "url": "https://www.sec.gov/Archives/edgar/data/789019/000078901926000290/xslF345X06/form3.xml",
+      "meta": "SEC EDGAR \u00b7 CIK 0000789019",
+      "snippet": "Filing description: INITIAL STATEMENT OF BENEFICIAL OWNERSHIP OF SECURITIES. Public Domain US SEC filing.",
+      "source": "sec"
+    }
+  ]
+}

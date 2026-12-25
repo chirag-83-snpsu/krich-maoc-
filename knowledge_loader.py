@@ -11,6 +11,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent
 SOP_DIR = ROOT / "knowledge_packs" / "business_sops"
+FREE_DATASETS_DIR = ROOT / "knowledge_packs" / "free_datasets"
 
 PRODUCT_DOCS: list[tuple[str, str, Path]] = [
     ("KRICHVORA Brand Guidelines", "markdown", ROOT / "brand" / "BRAND_GUIDELINES.md"),
@@ -24,6 +25,17 @@ SOP_DOCS: list[tuple[str, str, str]] = [
     ("Policy: Approval & Governance", "policy", "approval-and-governance-policy.md"),
     ("SOP: Security & Access Control", "policy", "security-and-access-control-sop.md"),
     ("Playbook: Customer Support Escalation", "policy", "customer-support-escalation-playbook.md"),
+]
+
+FREE_DATASET_DOCS: list[tuple[str, str, str]] = [
+    ("Dataset: GitLab Handbook Excerpt", "markdown", "gitlab-handbook-excerpt.md"),
+    ("Dataset: Open-Source Framework Docs (FastAPI & LangGraph)", "markdown", "opensource-framework-docs.md"),
+    ("Dataset: Wikipedia AI & Workflows Encyclopedia", "markdown", "wikipedia-ai-encyclopedia.md"),
+    ("Dataset: Europe PMC Open-Access Research", "research", "europepmc-research-snapshot.md"),
+    ("Dataset: Bitext Customer Support Intents Sample", "json", "customer-support-sample.json"),
+    ("Dataset: World Bank Open Data (GDP Snapshot)", "json", "worldbank-macro-snapshot.json"),
+    ("Dataset: SEC EDGAR Recent Filings (AAPL & MSFT)", "json", "sec-edgar-filings-snapshot.json"),
+    ("Dataset: Hacker News Top Trends Snapshot", "markdown", "hackernews-top-trends.md"),
 ]
 
 
@@ -40,6 +52,12 @@ def _collect_pack_entries(pack: str) -> list[tuple[str, str, str]]:
 
     if p in ("product_docs", "docs", "all"):
         for title, stype, fp in PRODUCT_DOCS:
+            if fp.exists():
+                entries.append((title, stype, fp.read_text(encoding="utf-8", errors="ignore")))
+
+    if p in ("free_datasets", "datasets", "all"):
+        for title, stype, filename in FREE_DATASET_DOCS:
+            fp = FREE_DATASETS_DIR / filename
             if fp.exists():
                 entries.append((title, stype, fp.read_text(encoding="utf-8", errors="ignore")))
 

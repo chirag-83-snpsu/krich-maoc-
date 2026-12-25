@@ -231,22 +231,27 @@ def run_suite(live: bool = False) -> None:
         assert c.delete(f"/api/agents/{agent_id}", headers=biz_headers).status_code == 200
         print("OK [7/9] 9-stage Mission Engine, HITL approval/edit, RBAC, export, policy & analytics")
 
-        # 8. Starter Knowledge Packs (Business SOPs + KRICHVORA Docs) & arXiv/OpenAlex Research Connector
+        # 8. Starter Knowledge Packs (Business SOPs + KRICHVORA Docs + 8 Free Datasets) & Research Gates
         pack_res = c.post("/api/knowledge/load-pack", headers=biz_headers, json={"pack": "all"})
-        assert pack_res.status_code == 200 and pack_res.json()["added_count"] >= 7, pack_res.text
+        assert pack_res.status_code == 200 and pack_res.json()["added_count"] >= 15, pack_res.text
         # Idempotency: loading again skips all existing docs
         pack_again = c.post("/api/knowledge/load-pack", headers=biz_headers, json={"pack": "all"})
         assert pack_again.status_code == 200 and pack_again.json()["added_count"] == 0
-        # Tenant isolation: Alice's personal workspace still does not have the SOPs
+        # Tenant isolation: Alice's personal workspace still does not have the SOPs or datasets
         sop_check_other = c.post("/api/knowledge/search", headers=alice_headers, json={"query": "Client Onboarding Day 1"})
         assert sop_check_other.status_code == 200 and len(sop_check_other.json()["results"]) == 0
         # Bob (member) cannot load knowledge packs -> 403
-        assert c.post("/api/knowledge/load-pack", headers=bob_biz_headers, json={"pack": "sops"}).status_code == 403
+        assert c.post("/api/knowledge/load-pack", headers=bob_biz_headers, json={"pack": "free_datasets"}).status_code == 403
         # academic_research integration revocation -> 403
         assert c.patch("/api/integrations/academic_research", headers=biz_headers, json={"status": "revoked"}).status_code == 200
         assert c.post("/api/research/papers", headers=biz_headers, json={"query": "multi-agent LLM"}).status_code == 403
         assert c.patch("/api/integrations/academic_research", headers=biz_headers, json={"status": "connected"}).status_code == 200
-        print("OK [8/9] Starter Knowledge Packs (SOPs + Product Docs), idempotency, RBAC & academic_research gate")
+        # live_feeds integration revocation -> 403 & SSRF guard on private RSS URL
+        assert c.patch("/api/integrations/live_feeds", headers=biz_headers, json={"status": "revoked"}).status_code == 200
+        assert c.post("/api/research/live", headers=biz_headers, json={"source": "hackernews"}).status_code == 403
+        assert c.patch("/api/integrations/live_feeds", headers=biz_headers, json={"status": "connected"}).status_code == 200
+        assert c.post("/api/research/live", headers=biz_headers, json={"source": "rss", "query": "http://127.0.0.1:8000/api/health"}).status_code == 400
+        print("OK [8/9] All 16+ starter docs (SOPs, Product Docs, 8 Free Datasets), SSRF guard & revocation gates")
 
         # 9. Optional Live Gemini Mission + Live arXiv/OpenAlex Check
         if live:
