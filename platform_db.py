@@ -1058,6 +1058,8 @@ def save_mission(record: dict[str, Any]) -> dict[str, Any]:
                 duration_ms, created_by, created_at, updated_at)
                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                ON CONFLICT(id) DO UPDATE SET
+                 agent_name=excluded.agent_name,
+                 workflow_id=excluded.workflow_id,
                  status=excluded.status,
                  plan_json=excluded.plan_json,
                  steps_json=excluded.steps_json,

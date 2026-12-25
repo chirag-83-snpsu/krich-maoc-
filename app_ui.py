@@ -352,13 +352,16 @@ INDEX_HTML = r"""<!doctype html>
       letter-spacing: -0.025em;
       margin: 0 0 6px;
       color: var(--silver-light);
+      overflow-wrap: break-word;
     }
     .page-sub {
       font-size: 13.5px;
       color: var(--text-muted);
       margin: 0 0 20px;
       max-width: 680px;
+      width: 100%;
       line-height: 1.55;
+      overflow-wrap: break-word;
     }
     .section-block { margin-top: 26px; }
     .section-head {
@@ -574,7 +577,9 @@ INDEX_HTML = r"""<!doctype html>
     input[type="file"]::file-selector-button:hover { border-color: var(--violet-border); background: var(--bg-hover); }
     .opp-scores-grid > label:last-child:nth-child(odd) { grid-column: 1 / -1; }
     textarea { min-height: 78px; resize: vertical; }
-    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 100%; min-width: 0; }
+    .row > div { min-width: 0; max-width: 100%; }
+    .card, .kpi, .grid-2 > *, .grid-3 > *, .grid-4 > *, .split > * { min-width: 0; max-width: 100%; }
     .check-row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); }
     .check-row label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
     .check-row input[type=checkbox] { width: auto; }
@@ -1105,6 +1110,10 @@ INDEX_HTML = r"""<!doctype html>
       .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 820px) {
+      .opp-scores-grid { grid-template-columns: 1fr !important; }
+      #view-validation .row { width: 100%; }
+      #view-validation .card { overflow-x: hidden; }
+      .page-title { font-size: 24px; }
       .btn.mobile-menu-btn, .mobile-menu-btn { display: inline-flex; }
       .sidebar-mobile-head { display: flex; }
       .app-sidebar {
