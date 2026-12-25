@@ -11,6 +11,7 @@ Connectors:
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -36,18 +37,41 @@ _SEC_CIK_MAP = {
 
 
 def _is_safe_public_url(url: str) -> bool:
-    """Reject non-http(s) and private/loopback/link-local hosts to prevent SSRF."""
+    """Reject non-http(s) and private/loopback/link-local hosts (IPv4 & IPv6) to prevent SSRF."""
     try:
         parsed = urllib.parse.urlparse(url)
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             return False
-        host = parsed.hostname.lower()
+        host = parsed.hostname.lower().strip("[]")
         if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1"):
             return False
-        ip = ipaddress.ip_address(socket.gethostbyname(host))
-        return not (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast)
+        infos = socket.getaddrinfo(host, None)
+        if not infos:
+            return False
+        for info in infos:
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+                return False
+        return True
     except Exception:
         return False
+
+
+def _safe_get(url: str, max_redirects: int = 3, timeout: int = 10) -> requests.Response:
+    """HTTP GET that re-validates every redirect target against SSRF rules."""
+    current = url
+    for _ in range(max_redirects + 1):
+        if not _is_safe_public_url(current):
+            raise ValueError("Redirected or target URL is not a permitted public http/https host.")
+        resp = requests.get(current, headers=_HEADERS, timeout=timeout, allow_redirects=False)
+        if resp.is_redirect or resp.status_code in (301, 302, 303, 307, 308):
+            loc = resp.headers.get("Location", "")
+            if not loc:
+                raise ValueError("Invalid redirect response without Location header.")
+            current = urllib.parse.urljoin(current, loc)
+            continue
+        return resp
+    raise ValueError("Too many redirects while fetching feed.")
 
 
 def search_europepmc(query: str, max_results: int = 4) -> list[dict[str, Any]]:
@@ -130,9 +154,7 @@ def fetch_hackernews_top(limit: int = 6, query: str = "") -> list[dict[str, Any]
 def fetch_rss_feed(feed_url: str = "hn", limit: int = 6) -> list[dict[str, Any]]:
     """Parse a public RSS or Atom feed safely (supports preset keys: hn, python, langchain)."""
     resolved = _DEFAULT_RSS_FEEDS.get(feed_url.strip().lower(), feed_url.strip())
-    if not _is_safe_public_url(resolved):
-        raise ValueError("Only public http/https RSS or Atom feed URLs are allowed.")
-    resp = requests.get(resolved, headers=_HEADERS, timeout=10)
+    resp = _safe_get(resolved, timeout=10)
     if not resp.ok:
         return []
     root = ET.fromstring(resp.text)
@@ -182,6 +204,10 @@ def fetch_worldbank_indicator(country: str = "WLD", indicator: str = "NY.GDP.MKT
     """Fetch public World Bank Open Data indicator values (e.g., WLD, IND, USA)."""
     c = (country or "WLD").strip().upper()
     ind = (indicator or "NY.GDP.MKTP.CD").strip()
+    if not re.fullmatch(r"[A-Z0-9;]{2,20}", c):
+        raise ValueError("Invalid World Bank country code.")
+    if not re.fullmatch(r"[A-Za-z0-9._-]{3,40}", ind):
+        raise ValueError("Invalid World Bank indicator code.")
     resp = requests.get(
         f"https://api.worldbank.org/v2/country/{c}/indicator/{ind}",
         params={"format": "json", "per_page": limit},

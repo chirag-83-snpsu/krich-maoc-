@@ -44,10 +44,16 @@ def _ollama_reachable(base_url: str) -> bool:
         return False
 
 
-def detect_provider() -> dict[str, Any]:
-    """Return metadata describing the active LLM provider and model."""
-    forced = os.getenv("LLM_PROVIDER", "").strip().lower()
-    custom_model = os.getenv("LLM_MODEL", "").strip()
+def detect_provider(preferred_provider: str | None = None, preferred_model: str | None = None) -> dict[str, Any]:
+    """Return metadata describing the active LLM provider and model.
+
+    Honors optional per-workspace preference overrides when that provider has
+    a configured credential, otherwise falls back through the free-first chain.
+    """
+    forced = (preferred_provider or os.getenv("LLM_PROVIDER", "")).strip().lower()
+    if forced == "auto":
+        forced = ""
+    custom_model = (preferred_model or os.getenv("LLM_MODEL", "")).strip()
 
     gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if (forced == "gemini" or (not forced and (_is_set("GEMINI_API_KEY") or _is_set("GOOGLE_API_KEY")))) and gemini_key:
@@ -59,7 +65,7 @@ def detect_provider() -> dict[str, Any]:
             "base_url": None,
         }
 
-    if forced == "groq" or (not forced and _is_set("GROQ_API_KEY")):
+    if (forced == "groq" and _is_set("GROQ_API_KEY")) or (not forced and _is_set("GROQ_API_KEY")):
         return {
             "provider": "groq",
             "model": custom_model or "llama-3.3-70b-versatile",
@@ -68,7 +74,7 @@ def detect_provider() -> dict[str, Any]:
             "base_url": "https://api.groq.com/openai/v1",
         }
 
-    if forced == "openrouter" or (not forced and _is_set("OPENROUTER_API_KEY")):
+    if (forced == "openrouter" and _is_set("OPENROUTER_API_KEY")) or (not forced and _is_set("OPENROUTER_API_KEY")):
         return {
             "provider": "openrouter",
             "model": custom_model or "meta-llama/llama-3.3-70b-instruct:free",
@@ -89,7 +95,7 @@ def detect_provider() -> dict[str, Any]:
             "base_url": f"{ollama_url.rstrip('/')}/v1",
         }
 
-    if forced == "openai" or (not forced and _is_set("OPENAI_API_KEY")):
+    if (forced == "openai" and _is_set("OPENAI_API_KEY")) or (not forced and _is_set("OPENAI_API_KEY")):
         return {
             "provider": "openai",
             "model": custom_model or "gpt-4.1-mini",
@@ -98,7 +104,7 @@ def detect_provider() -> dict[str, Any]:
             "base_url": os.getenv("OPENAI_BASE_URL") or None,
         }
 
-    if forced == "anthropic" or (not forced and _is_set("ANTHROPIC_API_KEY")):
+    if (forced == "anthropic" and _is_set("ANTHROPIC_API_KEY")) or (not forced and _is_set("ANTHROPIC_API_KEY")):
         return {
             "provider": "anthropic",
             "model": custom_model or "claude-haiku-4-5",
@@ -106,6 +112,9 @@ def detect_provider() -> dict[str, Any]:
             "api_key_env": "ANTHROPIC_API_KEY",
             "base_url": None,
         }
+
+    if forced and preferred_provider:
+        return detect_provider(preferred_provider=None, preferred_model=None)
 
     return {
         "provider": "unconfigured",
@@ -124,13 +133,19 @@ def get_active_provider_info() -> dict[str, Any]:
     return info
 
 
-def build_model(temperature: float = 0.0, max_tokens: int | None = None):
+def build_model(
+    temperature: float = 0.0,
+    max_tokens: int | None = None,
+    preferred_provider: str | None = None,
+    preferred_model: str | None = None,
+    timeout: float = 60.0,
+):
     """Instantiate the configured chat model using free-first routing."""
-    info = detect_provider()
+    info = detect_provider(preferred_provider=preferred_provider, preferred_model=preferred_model)
     provider = info["provider"]
     model_name = info["model"]
 
-    kwargs: dict[str, Any] = {"temperature": temperature}
+    kwargs: dict[str, Any] = {"temperature": temperature, "timeout": timeout}
     if max_tokens is not None:
         kwargs["max_tokens"] = max_tokens
 
@@ -152,8 +167,8 @@ def build_model(temperature: float = 0.0, max_tokens: int | None = None):
             api_key=os.getenv("OPENROUTER_API_KEY"),
             base_url=info["base_url"],
             default_headers={
-                "HTTP-Referer": "https://localhost:8000",
-                "X-Title": "LangGraph 101 Automated Suite",
+                "HTTP-Referer": "https://github.com/chirag-83-snpsu/krich-maoc-",
+                "X-Title": "KRICHVORA AI Workforce Platform",
             },
             **kwargs,
         )

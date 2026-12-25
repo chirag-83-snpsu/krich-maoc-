@@ -67,10 +67,12 @@ def get_songs_by_genre(genre: str):
     safe_genre = str(genre).replace("'", "''")
     genre_id_query = f"SELECT GenreId FROM Genre WHERE Name LIKE '%{safe_genre}%'"
     genre_ids = db.run(genre_id_query)
-    if not genre_ids:
+    if not genre_ids or str(genre_ids).strip() == "[]":
         return f"No songs found for the genre: {genre}"
-    genre_ids = ast.literal_eval(genre_ids)
-    genre_id_list = ", ".join(str(gid[0]) for gid in genre_ids)
+    parsed_ids = ast.literal_eval(genre_ids)
+    if not parsed_ids:
+        return f"No songs found for the genre: {genre}"
+    genre_id_list = ", ".join(str(int(gid[0])) for gid in parsed_ids)
 
     songs_query = f"""
         SELECT Track.Name as SongName, Artist.Name as ArtistName

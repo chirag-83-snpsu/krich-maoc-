@@ -49,11 +49,12 @@ from agents.researcher.utils import (
     think_tool,
 )
 
+from pathlib import Path
 from dotenv import load_dotenv
 from utils.models import get_model as _shared_get_model
 from utils.utils import extract_text
 
-load_dotenv("../../.env")
+load_dotenv(Path(__file__).resolve().parent.parent.parent / ".env", override=False)
 
 # ===== CONFIGURATION (Free-First via utils/models.py) =====
 MAX_RESEARCHER_ITERATIONS = 2  # Balanced for fast free-tier multi-agent runs
@@ -365,6 +366,8 @@ async def researcher_tools(state: ResearcherState, config: RunnableConfig) -> Co
     tool_calls = most_recent_message.tool_calls
     tool_execution_tasks = [
         execute_tool_safely(tools_by_name[tool_call["name"]], tool_call["args"])
+        if tool_call["name"] in tools_by_name
+        else asyncio.sleep(0, result=f"Error: Unknown tool '{tool_call['name']}'")
         for tool_call in tool_calls
     ]
     observations = await asyncio.gather(*tool_execution_tasks)

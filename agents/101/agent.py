@@ -24,15 +24,18 @@ def get_weather(latitude: float, longitude: float) -> str:
         "temperature_unit": "fahrenheit"
     }
 
-    weather = requests.get(url, params=params).json()["current"]
-    temperature = weather["temperature_2m"]
-    weather_code = weather["weather_code"]
-    result = {
-        "temperature_fahrenheit": temperature,
-        "weather_code": weather_code
-    }
-
-    return json.dumps(result)
+    try:
+        resp = requests.get(url, params=params, timeout=10)
+        resp.raise_for_status()
+        weather = resp.json()["current"]
+        temperature = weather["temperature_2m"]
+        weather_code = weather["weather_code"]
+        return json.dumps({
+            "temperature_fahrenheit": temperature,
+            "weather_code": weather_code,
+        })
+    except Exception as exc:
+        return json.dumps({"error": f"Weather lookup failed: {exc}"})
 
 @tool
 def get_user_preferences(user_id: str) -> str:

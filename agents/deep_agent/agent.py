@@ -35,9 +35,9 @@ def think_tool(reflection: str) -> str:
 
 # --- Research Subagent ---
 
-current_date = datetime.now().strftime("%Y-%m-%d")
-
-RESEARCHER_INSTRUCTIONS = f"""You are a research assistant conducting research. Today's date is {current_date}.
+def _researcher_instructions() -> str:
+    today = datetime.now().strftime("%Y-%m-%d")
+    return f"""You are a research assistant conducting research. Today's date is {today}.
 
 <Task>
 Use tools to gather information about the research topic.
@@ -57,12 +57,14 @@ Structure your findings with:
 </Output Format>
 """
 
-research_subagent = {
-    "name": "research-agent",
-    "description": "Delegate research tasks. Give one topic at a time.",
-    "system_prompt": RESEARCHER_INSTRUCTIONS,
-    "tools": [tavily_search, think_tool],
-}
+
+def _build_research_subagent() -> dict:
+    return {
+        "name": "research-agent",
+        "description": "Delegate research tasks. Give one topic at a time.",
+        "system_prompt": _researcher_instructions(),
+        "tools": [tavily_search, think_tool],
+    }
 
 
 # --- Backend ---
@@ -93,7 +95,7 @@ def build_deep_agent(checkpointer=None, store=None):
         system_prompt="You are an expert research assistant.",
         memory=["./AGENTS.md"],
         skills=["./skills/"],
-        subagents=[research_subagent],
+        subagents=[_build_research_subagent()],
         backend=composite_backend,
         interrupt_on={
             "write_file": True,
@@ -103,6 +105,21 @@ def build_deep_agent(checkpointer=None, store=None):
     )
 
 
-agent = build_deep_agent()
+class _LazyDeepAgentProxy:
+    """Delays Deep Agent model/graph construction until invoked (safe import with zero API keys)."""
+
+    def __init__(self) -> None:
+        self._instance = None
+
+    def _get(self):
+        if self._instance is None:
+            self._instance = build_deep_agent()
+        return self._instance
+
+    def __getattr__(self, name: str):
+        return getattr(self._get(), name)
+
+
+agent = _LazyDeepAgentProxy()
 
 # approve an action in studio by entering: {"decisions": [{"type": "approve"}]} in the interrupt input.

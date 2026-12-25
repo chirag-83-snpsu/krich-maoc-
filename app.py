@@ -22,13 +22,15 @@ from pathlib import Path
 import uvicorn
 from langchain_core.messages import HumanMessage
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 from app_ui import INDEX_HTML
 from knowledge_loader import load_pack_into_workspace
-from mission_engine import export_mission_deliverable, resolve_mission_approval, stream_mission
+from mission_engine import cancel_mission, export_mission_deliverable, resolve_mission_approval, stream_mission
 from platform_db import (
     READY_MADE_AGENTS,
     add_knowledge_doc,
@@ -53,6 +55,7 @@ from platform_db import (
     register_user,
     remove_member,
     resolve_session,
+    revoke_session,
     search_workspace_knowledge,
     set_integration_status,
     update_member_role,
@@ -113,6 +116,15 @@ def _get_ctx(request: Request) -> dict:
     token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else None
     sess = resolve_session(token)
     user = sess["user"]
+    if not user:
+        return {
+            "authenticated": False,
+            "user": None,
+            "token": token,
+            "workspace_id": "",
+            "workspace": None,
+            "role": "",
+        }
 
     ws_id = (
         request.headers.get("x-workspace-id")
@@ -133,13 +145,23 @@ def _get_ctx(request: Request) -> dict:
     return {
         "authenticated": sess["authenticated"],
         "user": user,
+        "token": token,
         "workspace_id": ws_id,
         "workspace": matched,
         "role": role,
     }
 
 
+def _require_auth(ctx: dict) -> JSONResponse | None:
+    if not ctx.get("user"):
+        return JSONResponse({"error": "Authentication required."}, status_code=401)
+    return None
+
+
 def _require_perm(ctx: dict, permission: str) -> JSONResponse | None:
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     if has_permission(ctx["role"], permission):
         return None
     log_audit(
@@ -155,6 +177,29 @@ def _require_perm(ctx: dict, permission: str) -> JSONResponse | None:
         {"error": f"Permission denied: role '{ctx['role']}' lacks '{permission}'."},
         status_code=403,
     )
+
+
+async def _json_body(request: Request) -> tuple[dict | None, JSONResponse | None]:
+    """Parse JSON safely, returning HTTP 400 instead of 500 on malformed payloads."""
+    try:
+        data = await request.json()
+        if not isinstance(data, dict):
+            return None, JSONResponse({"error": "JSON object body required."}, status_code=400)
+        return data, None
+    except Exception:
+        return None, JSONResponse({"error": "Invalid JSON request body."}, status_code=400)
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Apply baseline HTTP security headers to all responses (Phase 4 Section 9)."""
+
+    async def dispatch(self, request: Request, call_next):
+        resp = await call_next(request)
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        return resp
 
 
 # ---------------------------------------------------------------------------
@@ -184,7 +229,7 @@ async def index(request: Request) -> HTMLResponse:
 
 
 async def api_health(request: Request) -> JSONResponse:
-    return JSONResponse({"status": "ok", "brand": "KRICHVORA", "phase": 2, "provider": get_active_provider_info()["provider"]})
+    return JSONResponse({"status": "ok", "brand": "KRICHVORA", "phase": 2, "architecture_phase": 4, "provider": get_active_provider_info()["provider"]})
 
 
 async def api_status(request: Request) -> JSONResponse:
@@ -236,7 +281,9 @@ async def api_capabilities(request: Request) -> JSONResponse:
 # ---------------------------------------------------------------------------
 
 async def api_auth_register(request: Request) -> JSONResponse:
-    data = await request.json()
+    data, bad = await _json_body(request)
+    if bad:
+        return bad
     try:
         res = register_user(str(data.get("email", "")), str(data.get("name", "")), str(data.get("password", "")))
         return JSONResponse(res, status_code=201)
@@ -245,7 +292,9 @@ async def api_auth_register(request: Request) -> JSONResponse:
 
 
 async def api_auth_login(request: Request) -> JSONResponse:
-    data = await request.json()
+    data, bad = await _json_body(request)
+    if bad:
+        return bad
     try:
         res = login_user(str(data.get("email", "")), str(data.get("password", "")))
         return JSONResponse(res)
@@ -253,15 +302,29 @@ async def api_auth_login(request: Request) -> JSONResponse:
         return JSONResponse({"error": str(exc)}, status_code=401)
 
 
+async def api_auth_logout(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    revoked = revoke_session(ctx.get("token"))
+    return JSONResponse({"ok": True, "revoked": revoked})
+
+
 async def api_workspaces_list(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     ws = list_workspaces(ctx["user"]["email"])
     return JSONResponse({"authenticated": ctx["authenticated"], "user": ctx["user"], "workspaces": ws})
 
 
 async def api_workspaces_create(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
-    data = await request.json()
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
+    data, bad = await _json_body(request)
+    if bad:
+        return bad
     name = str(data.get("name", "")).strip()
     if not name:
         return JSONResponse({"error": "Workspace name is required."}, status_code=400)
@@ -295,6 +358,9 @@ async def api_workspace_policy(request: Request) -> JSONResponse:
 
 async def api_members_list(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     return JSONResponse({"workspace_id": ctx["workspace_id"], "members": list_members(ctx["workspace_id"])})
 
 
@@ -355,6 +421,9 @@ async def api_member_delete(request: Request) -> JSONResponse:
 
 async def api_agents_list(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     return JSONResponse(
         {
             "workspace_id": ctx["workspace_id"],
@@ -399,6 +468,9 @@ async def api_agents_delete(request: Request) -> JSONResponse:
 
 async def api_knowledge_list(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     return JSONResponse({"workspace_id": ctx["workspace_id"], "docs": list_knowledge_docs(ctx["workspace_id"])})
 
 
@@ -436,6 +508,9 @@ async def api_knowledge_delete(request: Request) -> JSONResponse:
 
 async def api_knowledge_search(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     if not is_integration_connected(ctx["workspace_id"], "knowledge_base"):
         return JSONResponse({"error": "Knowledge Base integration is revoked in this workspace."}, status_code=403)
     data = await request.json()
@@ -461,6 +536,9 @@ async def api_knowledge_load_pack(request: Request) -> JSONResponse:
 
 async def api_research_live(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     if not is_integration_connected(ctx["workspace_id"], "live_feeds"):
         return JSONResponse({"error": "Public Live Data Feeds integration is revoked in this workspace."}, status_code=403)
     data = await request.json()
@@ -490,6 +568,9 @@ async def api_research_live(request: Request) -> JSONResponse:
 
 async def api_research_papers(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     if not is_integration_connected(ctx["workspace_id"], "academic_research"):
         return JSONResponse({"error": "arXiv & OpenAlex Research integration is revoked in this workspace."}, status_code=403)
     data = await request.json()
@@ -508,6 +589,9 @@ async def api_research_papers(request: Request) -> JSONResponse:
 
 async def api_integrations_list(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     return JSONResponse({"workspace_id": ctx["workspace_id"], "integrations": list_integrations(ctx["workspace_id"])})
 
 
@@ -536,11 +620,17 @@ async def api_integration_update(request: Request) -> JSONResponse:
 
 async def api_missions_list(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     return JSONResponse({"workspace_id": ctx["workspace_id"], "missions": list_missions(ctx["workspace_id"])})
 
 
 async def api_mission_detail(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     m = get_mission(ctx["workspace_id"], request.path_params["mission_id"])
     if not m:
         return JSONResponse({"error": "Mission not found in this workspace."}, status_code=404)
@@ -592,6 +682,18 @@ async def api_mission_decision(request: Request) -> JSONResponse:
         return JSONResponse({"error": str(exc)}, status_code=400)
 
 
+async def api_mission_cancel(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "run_mission")
+    if denied:
+        return denied
+    try:
+        updated = cancel_mission(ctx["workspace_id"], request.path_params["mission_id"], ctx["user"]["email"], ctx["role"])
+        return JSONResponse(updated)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
 async def api_mission_export(request: Request) -> Response:
     ctx = _get_ctx(request)
     denied = _require_perm(ctx, "export_deliverable")
@@ -626,6 +728,9 @@ async def api_audit(request: Request) -> JSONResponse:
 
 async def api_analytics(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     return JSONResponse(get_workspace_analytics(ctx["workspace_id"]))
 
 
@@ -635,6 +740,9 @@ async def api_analytics(request: Request) -> JSONResponse:
 
 async def api_validation_overview(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     return JSONResponse(get_validation_overview(ctx["workspace_id"]))
 
 
@@ -740,6 +848,8 @@ async def api_validation_decision_report(request: Request) -> Response:
     denied = _require_perm(ctx, "export_deliverable")
     if denied:
         return denied
+    if not is_integration_connected(ctx["workspace_id"], "file_export"):
+        return JSONResponse({"error": "Deliverable Export integration is revoked in this workspace."}, status_code=403)
     fmt = request.query_params.get("format", "md")
     content, media_type, filename = generate_decision_report(ctx["workspace_id"], fmt=fmt)
     return Response(
@@ -767,8 +877,20 @@ async def api_evals_latest(request: Request) -> JSONResponse:
 
 
 async def api_stream(request: Request) -> StreamingResponse:
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "run_mission")
+    if denied:
+        status = denied.status_code
+        async def _denied():
+            yield f"event: error\ndata: {json.dumps({'message': 'Authentication or permission required to run workflows.'})}\n\n"
+        return StreamingResponse(_denied(), media_type="text/event-stream", status_code=status)
+
     workflow = request.path_params["workflow"]
-    data = await request.json()
+    data, bad = await _json_body(request)
+    if bad:
+        async def _bad():
+            yield f"event: error\ndata: {json.dumps({'message': 'Invalid JSON request body.'})}\n\n"
+        return StreamingResponse(_bad(), media_type="text/event-stream", status_code=400)
     thread_id = data.get("thread_id") or None
 
     if workflow == "email":
@@ -788,7 +910,17 @@ async def api_stream(request: Request) -> StreamingResponse:
 
 
 async def api_resume(request: Request) -> StreamingResponse:
-    data = await request.json()
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "run_mission")
+    if denied:
+        async def _denied():
+            yield f"event: error\ndata: {json.dumps({'message': 'Authentication or permission required to resume workflows.'})}\n\n"
+        return StreamingResponse(_denied(), media_type="text/event-stream", status_code=denied.status_code)
+    data, bad = await _json_body(request)
+    if bad:
+        async def _bad():
+            yield f"event: error\ndata: {json.dumps({'message': 'Invalid JSON request body.'})}\n\n"
+        return StreamingResponse(_bad(), media_type="text/event-stream", status_code=400)
     tid = str(data.get("thread_id", "")).strip()
     action = str(data.get("action", "reply"))
     value = data.get("value")
@@ -808,10 +940,18 @@ async def api_resume(request: Request) -> StreamingResponse:
 
 
 async def api_threads(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     return JSONResponse({"threads": list_threads()})
 
 
 async def api_thread_detail(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     tid = request.path_params["thread_id"]
     record = THREADS.get(tid)
     if not record:
@@ -820,7 +960,15 @@ async def api_thread_detail(request: Request) -> JSONResponse:
 
 
 async def api_search(request: Request) -> JSONResponse:
-    data = await request.json()
+    ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
+    if not is_integration_connected(ctx["workspace_id"], "web_search"):
+        return JSONResponse({"error": "External Web Retrieval integration is revoked in this workspace."}, status_code=403)
+    data, bad = await _json_body(request)
+    if bad:
+        return bad
     query = str(data.get("query", "")).strip()
     if not query:
         return JSONResponse({"error": "query is required"}, status_code=400)
@@ -829,7 +977,15 @@ async def api_search(request: Request) -> JSONResponse:
 
 
 async def api_rag(request: Request) -> JSONResponse:
-    data = await request.json()
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "run_mission")
+    if denied:
+        return denied
+    if not is_integration_connected(ctx["workspace_id"], "web_search"):
+        return JSONResponse({"error": "External Web Retrieval integration is revoked in this workspace."}, status_code=403)
+    data, bad = await _json_body(request)
+    if bad:
+        return bad
     question = str(data.get("question", "")).strip()
     if not question:
         return JSONResponse({"error": "question is required"}, status_code=400)
@@ -845,12 +1001,20 @@ async def api_rag(request: Request) -> JSONResponse:
                 "relevant_count": len(out.get("relevant_documents", [])),
             }
         )
-    except Exception as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception:
+        return JSONResponse({"error": "RAG workflow execution failed."}, status_code=500)
 
 
 async def api_email(request: Request) -> JSONResponse:
-    data = await request.json()
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "run_mission")
+    if denied:
+        return denied
+    if not is_integration_connected(ctx["workspace_id"], "email_drafts"):
+        return JSONResponse({"error": "Executive Inbox integration is revoked in this workspace."}, status_code=403)
+    data, bad = await _json_body(request)
+    if bad:
+        return bad
     try:
         from agents.email_agent.graph import graph as email_graph
 
@@ -864,12 +1028,20 @@ async def api_email(request: Request) -> JSONResponse:
                 "last_message": last_msg,
             }
         )
-    except Exception as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception:
+        return JSONResponse({"error": "Email triage workflow execution failed."}, status_code=500)
 
 
 async def api_assistant(request: Request) -> JSONResponse:
-    data = await request.json()
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "run_mission")
+    if denied:
+        return denied
+    if not is_integration_connected(ctx["workspace_id"], "weather_api"):
+        return JSONResponse({"error": "Live Weather Service integration is revoked in this workspace."}, status_code=403)
+    data, bad = await _json_body(request)
+    if bad:
+        return bad
     message = str(data.get("message", "")).strip()
     if not message:
         return JSONResponse({"error": "message is required"}, status_code=400)
@@ -879,17 +1051,27 @@ async def api_assistant(request: Request) -> JSONResponse:
         msgs = out.get("messages", [])
         last_msg = extract_text(getattr(msgs[-1], "content", msgs[-1])) if msgs else ""
         return JSONResponse({"response": last_msg})
-    except Exception as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception:
+        return JSONResponse({"error": "Assistant workflow execution failed."}, status_code=500)
 
 
 async def api_evals(request: Request) -> JSONResponse:
-    data = await request.json()
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "manage_model_policy")
+    if denied:
+        return denied
+    data, bad = await _json_body(request)
+    if bad:
+        return bad
     dry_run = bool(data.get("dry_run", True))
     return JSONResponse(run_evals(dry_run=dry_run))
 
 
 async def api_memory(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    unauth = _require_auth(ctx)
+    if unauth:
+        return unauth
     snap = get_memory_snapshot()
     snap["memories"] = snap["email_memories"]
     return JSONResponse(snap)
@@ -897,6 +1079,7 @@ async def api_memory(request: Request) -> JSONResponse:
 
 app = Starlette(
     debug=False,
+    middleware=[Middleware(SecurityHeadersMiddleware)],
     routes=[
         # UI & Brand
         Route("/", index),
@@ -909,6 +1092,7 @@ app = Starlette(
         # Auth & Workspaces (FR-01, FR-02, FR-06)
         Route("/api/auth/register", api_auth_register, methods=["POST"]),
         Route("/api/auth/login", api_auth_login, methods=["POST"]),
+        Route("/api/auth/logout", api_auth_logout, methods=["DELETE"]),
         Route("/api/workspaces", api_workspaces_list),
         Route("/api/workspaces", api_workspaces_create, methods=["POST"]),
         Route("/api/workspaces/policy", api_workspace_policy, methods=["PATCH"]),
@@ -938,6 +1122,7 @@ app = Starlette(
         Route("/api/missions/stream", api_missions_stream, methods=["POST"]),
         Route("/api/missions/{mission_id}", api_mission_detail),
         Route("/api/missions/{mission_id}/decision", api_mission_decision, methods=["POST"]),
+        Route("/api/missions/{mission_id}/cancel", api_mission_cancel, methods=["POST"]),
         Route("/api/missions/{mission_id}/export", api_mission_export),
         # Audit & Analytics (FR-19, FR-21)
         Route("/api/audit", api_audit),

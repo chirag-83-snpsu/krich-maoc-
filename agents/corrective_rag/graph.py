@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 
 from utils.free_search import search_web_raw
 from utils.models import model
+from utils.utils import extract_text
 
 
 class RelevanceGrade(BaseModel):
@@ -117,21 +118,6 @@ def no_response(state: CorrectiveRAGState) -> dict:
     }
 
 
-def _to_text(content) -> str:
-    """Normalize string or Gemini block-list message content to plain text."""
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        parts = []
-        for item in content:
-            if isinstance(item, dict) and "text" in item:
-                parts.append(str(item["text"]))
-            elif isinstance(item, str):
-                parts.append(item)
-        return "\n".join(parts).strip()
-    return str(content)
-
-
 def generate_answer(state: CorrectiveRAGState) -> dict:
     question = state["question"]
     docs = state.get("relevant_documents", [])
@@ -156,7 +142,7 @@ def generate_answer(state: CorrectiveRAGState) -> dict:
         ]
     )
     return {
-        "answer": _to_text(resp.content),
+        "answer": extract_text(resp.content),
         "retries": retries + (1 if feedback else 0),
         "status": "answer_generated",
     }

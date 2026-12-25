@@ -15,6 +15,7 @@ Lifecycle:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -117,30 +118,55 @@ def _select_agent(workspace_id: str, agent_ref: str, objective: str) -> dict[str
     }
 
 
+def _approval_payload_hash(output_text: str, triggers: list[str]) -> str:
+    """Bind approval decisions to exact content & triggers (Phase 4 ADR-0013)."""
+    digest = hashlib.sha256(
+        json.dumps({"output_text": output_text, "triggers": sorted(triggers)}, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    return digest[:16]
+
+
 def _resolve_model_for_workspace(ws: dict[str, Any] | None, agent_policy: str = "auto"):
     """Honor workspace model policy (FR-06) with safe fallback to active free provider."""
-    info = get_active_provider_info()
+    from utils.models import detect_provider
+
     ws_policy = (ws or {}).get("model_policy") or {}
     preferred = agent_policy if agent_policy and agent_policy != "auto" else ws_policy.get("primary_provider", "auto")
+    preferred_model = ws_policy.get("primary_model") or None
+    info = detect_provider(preferred_provider=preferred, preferred_model=preferred_model)
     note = f"Using active provider {info['provider']} ({info['model']})"
     if preferred and preferred != "auto" and preferred != info["provider"]:
-        note = f"Requested '{preferred}'; fallback active -> {info['provider']} ({info['model']})"
-    return info, note
+        note = f"Requested '{preferred}' (unconfigured); fallback active -> {info['provider']} ({info['model']})"
+    return info, note, preferred, preferred_model
 
 
-def _call_llm_with_retry(messages: list, max_attempts: int = 2) -> tuple[str, str | None]:
-    """Safely invoke the active LLM with bounded retry for recoverable failures (FR-13)."""
+def _call_llm_with_retry(
+    messages: list,
+    max_attempts: int = 2,
+    preferred_provider: str | None = None,
+    preferred_model: str | None = None,
+) -> tuple[str, int | None, str | None]:
+    """Invoke active LLM with timeout, workspace preference, bounded retry & token capture."""
     last_err = None
     for attempt in range(1, max_attempts + 1):
         try:
-            m = build_model(temperature=0.2)
+            m = build_model(
+                temperature=0.2,
+                preferred_provider=preferred_provider,
+                preferred_model=preferred_model,
+                timeout=60.0,
+            )
             resp = m.invoke(messages)
-            return extract_text(resp.content), None
+            usage = getattr(resp, "usage_metadata", None) or {}
+            total_tok = usage.get("total_tokens")
+            if not isinstance(total_tok, int) or total_tok <= 0:
+                total_tok = None
+            return extract_text(resp.content), total_tok, None
         except Exception as exc:
             last_err = str(exc)
             if attempt < max_attempts:
                 time.sleep(0.8)
-    return "", last_err
+    return "", None, last_err
 
 
 def _verify_output(objective: str, output: str, sources: list[dict[str, Any]]) -> dict[str, Any]:
@@ -283,7 +309,7 @@ async def stream_mission(
     record["agent_name"] = agent["name"]
     record["workflow_id"] = agent.get("workflow_id", "custom")
 
-    model_info, model_note = _resolve_model_for_workspace(ws, str(agent.get("model_policy", "auto")))
+    model_info, model_note, pref_prov, pref_model = _resolve_model_for_workspace(ws, str(agent.get("model_policy", "auto")))
     record["provider"] = model_info["provider"]
     record["model"] = model_info["model"]
     yield _sse(
@@ -376,6 +402,7 @@ async def stream_mission(
     )
     user_prompt = f"Mission Objective:\n{clean_obj}\n\nAuthorized Evidence & Context:\n{context_block}"
 
+    reported_tokens: int | None = None
     if offline_mock:
         cite_str = " [1]" if sources else ""
         output = (
@@ -388,7 +415,12 @@ async def stream_mission(
         )
         err = None
     else:
-        output, err = _call_llm_with_retry([SystemMessage(content=sys_prompt), HumanMessage(content=user_prompt)], max_attempts=2)
+        output, reported_tokens, err = _call_llm_with_retry(
+            [SystemMessage(content=sys_prompt), HumanMessage(content=user_prompt)],
+            max_attempts=2,
+            preferred_provider=pref_prov,
+            preferred_model=pref_model,
+        )
 
     if err and not output:
         record["status"] = "failed"
@@ -409,15 +441,22 @@ async def stream_mission(
             f"{user_prompt}\n\nPrevious draft issues: {', '.join(verification['issues'])}. "
             "Revise the deliverable to address these issues completely and cite sources inline as [1], [2], etc."
         )
-        retry_out, retry_err = _call_llm_with_retry([SystemMessage(content=sys_prompt), HumanMessage(content=fix_prompt)], max_attempts=1)
+        retry_out, retry_tokens, retry_err = _call_llm_with_retry(
+            [SystemMessage(content=sys_prompt), HumanMessage(content=fix_prompt)],
+            max_attempts=1,
+            preferred_provider=pref_prov,
+            preferred_model=pref_model,
+        )
         if retry_out and not retry_err:
             output = retry_out
+            if retry_tokens:
+                reported_tokens = (reported_tokens or 0) + retry_tokens
             verification = _verify_output(clean_obj, output, sources)
             verification["retried"] = True
 
     record["verification"] = verification
     record["output_text"] = output
-    total_tokens = _est_tokens(sys_prompt + user_prompt) + _est_tokens(output)
+    total_tokens = reported_tokens if reported_tokens else (_est_tokens(sys_prompt + user_prompt) + _est_tokens(output))
     record["est_tokens"] = total_tokens
     record["est_cost_usd"] = _estimate_cost(record["model"], total_tokens)
     yield _sse(
@@ -438,6 +477,7 @@ async def stream_mission(
             "triggers": risk["triggers"],
             "affected_workspace": ws["name"],
             "required_permission": "approve_mission",
+            "approval_hash": _approval_payload_hash(output, risk["triggers"]),
             "proposed_output_preview": output[:500],
         }
         record["status"] = "awaiting_approval"
@@ -479,6 +519,12 @@ def resolve_mission_approval(
 
     dec = (decision or "").lower().strip()
     steps = list(mission.get("steps") or [])
+    pending = mission.get("pending_approval") or {}
+    expected_hash = pending.get("approval_hash")
+    if dec == "approve" and expected_hash:
+        actual_hash = _approval_payload_hash(mission.get("output_text", ""), list(pending.get("triggers") or []))
+        if actual_hash != expected_hash:
+            raise ValueError("Approval integrity check failed: mission payload changed after pause. Use 'edit' or re-run.")
 
     if dec == "approve":
         mission["status"] = "completed"
@@ -500,6 +546,23 @@ def resolve_mission_approval(
     mission["steps"] = steps
     saved = save_mission(mission)
     log_audit(workspace_id, actor, role, f"mission.{dec}", "mission", mission_id, {"note": note_or_content[:200]})
+    return saved
+
+
+def cancel_mission(workspace_id: str, mission_id: str, actor: str, role: str) -> dict[str, Any]:
+    """Cancel a running, queued, or awaiting-approval mission safely (Phase 4 Section 6.2)."""
+    mission = get_mission(workspace_id, mission_id)
+    if not mission:
+        raise ValueError("Mission not found in this workspace.")
+    if mission["status"] in ("completed", "cancelled", "rejected", "failed"):
+        raise ValueError(f"Mission cannot be cancelled from status '{mission['status']}'.")
+    steps = list(mission.get("steps") or [])
+    steps.append({"stage_num": 7, "stage": "Cancelled", "status": "error", "detail": f"Cancelled by {actor} ({role}).", "elapsed_ms": mission["duration_ms"]})
+    mission["status"] = "cancelled"
+    mission["pending_approval"] = None
+    mission["steps"] = steps
+    saved = save_mission(mission)
+    log_audit(workspace_id, actor, role, "mission.cancelled", "mission", mission_id, {})
     return saved
 
 

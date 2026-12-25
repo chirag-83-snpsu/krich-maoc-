@@ -9,6 +9,7 @@ from langgraph.managed.is_last_step import RemainingSteps
 from typing_extensions import TypedDict
 from langchain.messages import SystemMessage, HumanMessage, AIMessage
 import ast
+from sqlalchemy import text
 from langchain_community.utilities.sql_database import SQLDatabase
 from langgraph.store.base import BaseStore
 from typing import Optional, List
@@ -39,29 +40,28 @@ If they haven't provided the information yet, return an empty string for the fil
 # Helper 
 def get_customer_id_from_identifier(identifier: str) -> Optional[int]:
     """
-    Retrieve Customer ID using an identifier, which can be a customer ID, email, or phone number.
-    
-    Args:
-        identifier (str): The identifier can be customer ID, email, or phone.
-    
-    Returns:
-        Optional[int]: The CustomerId if found, otherwise None.
+    Retrieve Customer ID using parameterized queries (prevents SQL injection).
     """
-    if identifier.isdigit():
-        return int(identifier)
-    elif identifier[0] == "+":
-        query = f"SELECT CustomerId FROM Customer WHERE Phone = '{identifier}';"
-        result = db.run(query)
-        formatted_result = ast.literal_eval(result)
-        if formatted_result:
-            return formatted_result[0][0]
-    elif "@" in identifier:
-        query = f"SELECT CustomerId FROM Customer WHERE Email = '{identifier}';"
-        result = db.run(query)
-        formatted_result = ast.literal_eval(result)
-        if formatted_result:
-            return formatted_result[0][0]
-    return None 
+    clean = (identifier or "").strip()
+    if not clean:
+        return None
+    if clean.isdigit():
+        return int(clean)
+    if clean.startswith("+"):
+        with engine.connect() as conn:
+            row = conn.execute(
+                text("SELECT CustomerId FROM Customer WHERE Phone = :phone LIMIT 1"),
+                {"phone": clean},
+            ).fetchone()
+            return int(row[0]) if row else None
+    if "@" in clean:
+        with engine.connect() as conn:
+            row = conn.execute(
+                text("SELECT CustomerId FROM Customer WHERE Email = :email LIMIT 1"),
+                {"email": clean},
+            ).fetchone()
+            return int(row[0]) if row else None
+    return None
 
 # Node
 

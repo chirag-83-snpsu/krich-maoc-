@@ -45,6 +45,7 @@ jobs:
             runtime.py \
             scripts/run_evals.py \
             scripts/test_phase2.py \
+            scripts/test_phase4.py \
             scripts/download_free_datasets.py \
             utils/models.py \
             utils/free_search.py \
@@ -99,13 +100,21 @@ jobs:
           print('CI smoke + KRICHVORA brand checks passed: 10 graphs, 6 workflows, 5 brand assets')
           "
 
-      - name: Run Phase 1 & Phase 2 automated test suite
+      - name: Run Phase 1, Phase 2 & Phase 3 automated test suite
         env:
           LLM_PROVIDER: ""
           GEMINI_API_KEY: ""
           OPENROUTER_API_KEY: ""
           GROQ_API_KEY: ""
         run: uv run python scripts/test_phase2.py
+
+      - name: Run Phase 4 security & architecture negative test suite
+        env:
+          LLM_PROVIDER: ""
+          GEMINI_API_KEY: ""
+          OPENROUTER_API_KEY: ""
+          GROQ_API_KEY: ""
+        run: uv run python scripts/test_phase4.py
 
       - name: Run offline evaluation wiring check
         env:

@@ -646,8 +646,27 @@ def login_user(email: str, password: str) -> dict[str, Any]:
     }
 
 
+def revoke_session(token: str | None) -> bool:
+    """Delete a session token (logout)."""
+    if not token:
+        return False
+    with get_conn() as conn:
+        cur = conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+        return cur.rowcount > 0
+
+
+def auth_required() -> bool:
+    """Strict production authentication mode (KRICHVORA_AUTH_REQUIRED=true)."""
+    return os.getenv("KRICHVORA_AUTH_REQUIRED", "false").strip().lower() in ("1", "true", "yes")
+
+
 def resolve_session(token: str | None) -> dict[str, Any]:
-    """Return authenticated user if valid session token, else default local operator."""
+    """Return authenticated user if valid session token.
+
+    When KRICHVORA_AUTH_REQUIRED=true, unauthenticated or expired requests return
+    authenticated=False with user=None so protected routes enforce HTTP 401.
+    Otherwise falls back to the local operator account for single-user dev.
+    """
     if token:
         with get_conn() as conn:
             row = conn.execute(
@@ -661,6 +680,8 @@ def resolve_session(token: str | None) -> dict[str, Any]:
                     "user": {"id": row["id"], "email": row["email"], "name": row["name"]},
                     "active_workspace_id": row["active_workspace_id"],
                 }
+    if auth_required():
+        return {"authenticated": False, "user": None, "active_workspace_id": None}
     return {
         "authenticated": False,
         "user": {"id": "user-operator", "email": "operator@krichvora.local", "name": "Workspace Owner"},
