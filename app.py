@@ -79,6 +79,16 @@ from utils.live_sources import (
 from utils.research_sources import search_papers
 from utils.models import get_active_provider_info
 from utils.utils import extract_text
+from validation_db import (
+    add_interview,
+    add_pilot,
+    delete_interview,
+    generate_decision_report,
+    get_validation_overview,
+    toggle_checklist_item,
+    update_hypothesis,
+    update_opportunity_score,
+)
 
 ROOT = Path(__file__).resolve().parent
 BRAND_DIR = ROOT / "brand"
@@ -620,6 +630,126 @@ async def api_analytics(request: Request) -> JSONResponse:
 
 
 # ---------------------------------------------------------------------------
+# Phase 3 — Market Validation Register, Scoring & Decision Report
+# ---------------------------------------------------------------------------
+
+async def api_validation_overview(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    return JSONResponse(get_validation_overview(ctx["workspace_id"]))
+
+
+async def api_validation_add_interview(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "run_mission")
+    if denied:
+        return denied
+    data = await request.json()
+    try:
+        item = add_interview(ctx["workspace_id"], data, ctx["user"]["email"], ctx["role"])
+        return JSONResponse(item, status_code=201)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+async def api_validation_delete_interview(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "manage_knowledge")
+    if denied:
+        return denied
+    try:
+        delete_interview(ctx["workspace_id"], request.path_params["interview_id"], ctx["user"]["email"], ctx["role"])
+        return JSONResponse({"ok": True})
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+
+
+async def api_validation_update_hypothesis(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "manage_knowledge")
+    if denied:
+        return denied
+    data = await request.json()
+    try:
+        item = update_hypothesis(
+            ctx["workspace_id"],
+            request.path_params["hid"],
+            str(data.get("status", "pending")),
+            str(data.get("evidence_notes", "")),
+            ctx["user"]["email"],
+            ctx["role"],
+        )
+        return JSONResponse(item)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+async def api_validation_update_opportunity(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "manage_knowledge")
+    if denied:
+        return denied
+    data = await request.json()
+    try:
+        item = update_opportunity_score(
+            ctx["workspace_id"],
+            request.path_params["opp_key"],
+            data.get("scores") or {},
+            str(data.get("notes", "")),
+            ctx["user"]["email"],
+            ctx["role"],
+        )
+        return JSONResponse(item)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+async def api_validation_add_pilot(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "run_mission")
+    if denied:
+        return denied
+    data = await request.json()
+    try:
+        item = add_pilot(ctx["workspace_id"], data, ctx["user"]["email"], ctx["role"])
+        return JSONResponse(item, status_code=201)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+async def api_validation_toggle_checklist(request: Request) -> JSONResponse:
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "run_mission")
+    if denied:
+        return denied
+    data = await request.json()
+    try:
+        item = toggle_checklist_item(
+            ctx["workspace_id"],
+            request.path_params["item_id"],
+            bool(data.get("completed", False)),
+            ctx["user"]["email"],
+            ctx["role"],
+        )
+        return JSONResponse(item)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+async def api_validation_decision_report(request: Request) -> Response:
+    ctx = _get_ctx(request)
+    denied = _require_perm(ctx, "export_deliverable")
+    if denied:
+        return denied
+    fmt = request.query_params.get("format", "md")
+    content, media_type, filename = generate_decision_report(ctx["workspace_id"], fmt=fmt)
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+# ---------------------------------------------------------------------------
 # Workforce Studio Streaming & Legacy Endpoints (100% Backward Compatible)
 # ---------------------------------------------------------------------------
 
@@ -812,6 +942,15 @@ app = Starlette(
         # Audit & Analytics (FR-19, FR-21)
         Route("/api/audit", api_audit),
         Route("/api/analytics", api_analytics),
+        # Phase 3 — Market Validation
+        Route("/api/validation", api_validation_overview),
+        Route("/api/validation/interviews", api_validation_add_interview, methods=["POST"]),
+        Route("/api/validation/interviews/{interview_id}", api_validation_delete_interview, methods=["DELETE"]),
+        Route("/api/validation/hypotheses/{hid}", api_validation_update_hypothesis, methods=["PATCH"]),
+        Route("/api/validation/opportunities/{opp_key}", api_validation_update_opportunity, methods=["PATCH"]),
+        Route("/api/validation/pilots", api_validation_add_pilot, methods=["POST"]),
+        Route("/api/validation/checklist/{item_id}", api_validation_toggle_checklist, methods=["PATCH"]),
+        Route("/api/validation/decision-report", api_validation_decision_report),
         # Live LangGraph Studio Workflows & Legacy API
         Route("/api/workflows", api_workflows),
         Route("/api/evals/latest", api_evals_latest),

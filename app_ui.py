@@ -390,6 +390,7 @@ INDEX_HTML = r"""<!doctype html>
         <button class="vtab" data-view="agents" onclick="switchView('agents')">Agents &amp; Registry</button>
         <button class="vtab" data-view="knowledge" onclick="switchView('knowledge')">Knowledge &amp; Search</button>
         <button class="vtab" data-view="memory" onclick="switchView('memory')">Memory</button>
+        <button class="vtab" data-view="validation" onclick="switchView('validation')">Validation (P3)</button>
         <button class="vtab" data-view="control" onclick="switchView('control')">Control Center</button>
         <button class="vtab" data-view="brand" onclick="switchView('brand')">Brand System</button>
       </div>
@@ -834,7 +835,154 @@ INDEX_HTML = r"""<!doctype html>
       <pre class="raw-pre" id="mem-raw" style="display:none;margin-top:16px;max-height:280px;overflow:auto;"></pre>
     </section>
 
-    <!-- 7. CONTROL CENTER (Governance, Integrations, RBAC, Policy, Evals, Audit, Analytics) -->
+    <!-- 7. PHASE 3 MARKET VALIDATION (Honest Customer Evidence Workbench) -->
+    <section class="view" id="view-validation">
+      <div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:14px;">
+        <div>
+          <div class="eyebrow">Phase 3 · Market Research &amp; Differentiation</div>
+          <h2 class="page-title" style="margin:0;">Market Validation Workbench</h2>
+          <p class="page-sub" style="margin:4px 0 0;">Record real customer interviews, track H1–H5 hypotheses, compute weighted opportunity scores, and design pilots. No synthetic interviews are pre-filled.</p>
+        </div>
+        <div class="row">
+          <span class="badge warn" id="p3-rec-badge">PENDING</span>
+          <button class="btn btn-outline btn-sm" id="p3-exp-md" onclick="p3ExportReport('md')">Decision Report .md</button>
+          <button class="btn btn-outline btn-sm" id="p3-exp-json" onclick="p3ExportReport('json')">Export .json</button>
+        </div>
+      </div>
+
+      <div class="grid-4" style="margin-bottom:16px;">
+        <div class="kpi"><div class="kpi-lbl">Interviews Completed</div><div class="kpi-val" id="p3-iv-cnt">0 / 20</div><div class="kpi-sub">4 segments × 5 target</div></div>
+        <div class="kpi"><div class="kpi-lbl">Recurring Problems</div><div class="kpi-val" id="p3-rec-cnt">0 / 12</div><div class="kpi-sub" id="p3-rec-den">0 of 0 completed</div></div>
+        <div class="kpi"><div class="kpi-lbl">Prototype Reviews</div><div class="kpi-val" id="p3-proto-cnt">0 / 8</div><div class="kpi-sub">Willing to test prototype</div></div>
+        <div class="kpi"><div class="kpi-lbl">Pilot Commitments</div><div class="kpi-val" id="p3-pilot-cnt">0 / 3</div><div class="kpi-sub" id="p3-lead-uc">Use case: Pending evidence</div></div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <h3 style="margin:0;">Segment Coverage &amp; Recommendation</h3>
+          <span class="session-meta" id="p3-rec-reason"></span>
+        </div>
+        <div class="grid-4" id="p3-segments"></div>
+      </div>
+
+      <!-- Interview Register + Guide -->
+      <div class="split" style="margin-bottom:16px;">
+        <div class="card">
+          <h3>Log Customer Interview (18-Field Register)</h3>
+          <div class="grid-2">
+            <div><label class="fl">Segment</label><select id="p3-seg"><option value="founders">Founders / Business Owners</option><option value="operations">Operations / Team Managers</option><option value="consultants">Consultants / Independents</option><option value="tech_leaders">Tech / AI Decision-Makers</option></select></div>
+            <div><label class="fl">Date</label><input id="p3-date" type="date" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="fl">Participant Role</label><input id="p3-role" placeholder="e.g., Head of Operations" /></div>
+            <div><label class="fl">Organization Type</label><input id="p3-org" placeholder="e.g., 15-person marketing agency" /></div>
+          </div>
+          <label class="fl">Problem (participant's own words)</label><textarea id="p3-prob" style="min-height:60px;" placeholder="Direct quote or exact description..."></textarea>
+          <div class="grid-2">
+            <div><label class="fl">Recent Example</label><input id="p3-ex" placeholder="Last real occurrence" /></div>
+            <div><label class="fl">Frequency</label><input id="p3-freq" placeholder="e.g., 3x/week" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="fl">Current Tools &amp; Workarounds</label><input id="p3-tools" placeholder="Slack, Sheets, ChatGPT, Zapier..." /></div>
+            <div><label class="fl">Time / Cost / Impact</label><input id="p3-impact" placeholder="e.g., 6 hrs/week, delayed client decks" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="fl">Current Failure Points</label><input id="p3-fail" placeholder="Where it breaks or stalls" /></div>
+            <div><label class="fl">Required Integrations</label><input id="p3-int" placeholder="Gmail, Notion, HubSpot..." /></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="fl">Security / Privacy / Approval Needs</label><input id="p3-sec" placeholder="SSO, data isolation, human review..." /></div>
+            <div><label class="fl">Reaction to Neutral Concept</label><input id="p3-react" placeholder="What resonated or felt unclear" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="fl">Main Objections</label><input id="p3-obj" placeholder="Trust, cost, switching effort..." /></div>
+            <div><label class="fl">Evidence of Willingness to Test</label><input id="p3-wtt" placeholder="Concrete prototype review commitment" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="fl">Evidence of Willingness to Pay</label><input id="p3-wtp" placeholder="Budget owner, paid pilot or pricing signal" /></div>
+            <div><label class="fl">Agreed Next Step</label><input id="p3-next" placeholder="e.g., Prototype review Jan 5" /></div>
+          </div>
+          <label class="fl">Researcher Interpretation</label><input id="p3-interp" placeholder="Separate from direct participant observations" />
+          <div class="check-row">
+            <label><input type="checkbox" id="p3-consent" /> Consent obtained to take notes (required)</label>
+            <label><input type="checkbox" id="p3-f-rec" /> Specific recurring problem</label>
+            <label><input type="checkbox" id="p3-f-proto" /> Willing to review prototype</label>
+            <label><input type="checkbox" id="p3-f-pilot" /> Concrete pilot commitment</label>
+          </div>
+          <div class="row" style="margin-top:12px;">
+            <button class="btn btn-accent btn-sm" onclick="p3SaveInterview()">Save Interview Record</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin-bottom:16px;">
+            <h3>Logged Interviews</h3>
+            <div id="p3-interviews-list" style="margin-top:8px;max-height:360px;overflow-y:auto;"></div>
+          </div>
+          <div class="card">
+            <h3>Interview Guide &amp; Neutral Concept Script</h3>
+            <details style="margin-top:8px;"><summary style="cursor:pointer;color:var(--violet-text);font-size:13px;font-weight:500;">Show opening script, 15 core questions &amp; concept test</summary><div id="p3-guide-body" style="margin-top:10px;font-size:12.5px;color:var(--text-secondary);line-height:1.6;"></div></details>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hypotheses H1-H5 & Weighted Opportunity Scoring -->
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="card">
+          <h3>Validation Hypotheses (H1–H5)</h3>
+          <p style="margin-bottom:10px;">Do not mark validated from compliments alone—link specific evidence and commitments.</p>
+          <div id="p3-hypotheses"></div>
+        </div>
+        <div class="card">
+          <h3>Weighted Opportunity Comparison (1–5)</h3>
+          <p style="margin-bottom:10px;">Formula: Σ (score ÷ 5 × weight) across 7 criteria (100% total).</p>
+          <div id="p3-opportunities"></div>
+        </div>
+      </div>
+
+      <!-- Pilot Design Template & Checklist -->
+      <div class="grid-2">
+        <div class="card">
+          <h3>Pilot Design Template</h3>
+          <div class="grid-2">
+            <div><label class="fl">Organization / Participant</label><input id="pl-org" placeholder="Acme Agency" /></div>
+            <div><label class="fl">Segment &amp; Role</label><input id="pl-role" placeholder="Operations Manager" /></div>
+          </div>
+          <label class="fl">Problem Being Addressed</label><input id="pl-prob" placeholder="Weekly client research & reporting bottleneck" />
+          <div class="grid-2">
+            <div><label class="fl">Existing Workflow &amp; Tools</label><input id="pl-exist" placeholder="Manual Docs, Slack, Sheets..." /></div>
+            <div><label class="fl">Proposed KRICHVORA Workflow</label><input id="pl-prop" placeholder="Agent research -> cite -> review -> brief" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="fl">Baseline Time / Cost / Error</label><input id="pl-base" placeholder="8 hrs/week manual" /></div>
+            <div><label class="fl">Required Integrations &amp; Access</label><input id="pl-int" placeholder="Authorized KB, web search, export" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="fl">Success Metric &amp; Target</label><input id="pl-metric" placeholder="Cut prep time 40% with cited output" /></div>
+            <div><label class="fl">Pilot Duration</label><input id="pl-dur" placeholder="e.g., 2 weeks" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="fl">Human Approval Points</label><input id="pl-appr" placeholder="Manager approves before send" /></div>
+            <div><label class="fl">Data Handling &amp; Consent</label><input id="pl-consent" placeholder="Test data only / DPA signed" /></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="fl">Paid / Unpaid Status</label><select id="pl-paid"><option value="discussion">In Discussion</option><option value="unpaid_pilot">Unpaid Pilot</option><option value="paid_pilot">Paid Pilot</option></select></div>
+            <div><label class="fl">Owner &amp; Decision-Maker</label><input id="pl-owner" placeholder="VP Ops" /></div>
+          </div>
+          <label class="fl">Next Agreed Action &amp; Date</label><input id="pl-next" placeholder="Kickoff 2027-01-10" />
+          <div class="row" style="margin-top:10px;">
+            <button class="btn btn-accent btn-sm" onclick="p3SavePilot()">Add Pilot Record</button>
+          </div>
+          <div id="p3-pilots-list" style="margin-top:12px;"></div>
+        </div>
+        <div class="card">
+          <h3>Phase 3 Completion Checklist</h3>
+          <div id="p3-checklist" style="margin-top:10px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. CONTROL CENTER (Governance, Integrations, RBAC, Policy, Evals, Audit, Analytics) -->
     <section class="view" id="view-control">
       <div class="eyebrow">FR-06, FR-17, FR-19, FR-20, FR-21</div>
       <h2 class="page-title">Business Control Center</h2>
@@ -1091,6 +1239,7 @@ INDEX_HTML = r"""<!doctype html>
       if (name === 'agents') loadAgents();
       if (name === 'knowledge') loadKnowledge();
       if (name === 'memory') loadMemory();
+      if (name === 'validation') loadValidation();
       if (name === 'control') loadControlCenter();
     }
 
@@ -1613,6 +1762,159 @@ INDEX_HTML = r"""<!doctype html>
     async function addMember() { try { await api('/api/members', { method: 'POST', body: JSON.stringify({ name: document.getElementById('mem-name').value, email: document.getElementById('mem-email').value, role: document.getElementById('mem-role').value }) }); document.getElementById('mem-name').value=''; document.getElementById('mem-email').value=''; await loadControlCenter(); toast('Member saved.'); } catch (e) { toast(e.message); } }
     async function removeMember(id) { try { await api(`/api/members/${id}`, { method: 'DELETE' }); await loadControlCenter(); toast('Member removed.'); } catch (e) { toast(e.message); } }
     async function runEval(dry) { try { toast(dry ? 'Running offline wiring check…' : 'Running live evaluations…'); await api('/api/evals', { method: 'POST', body: JSON.stringify({ dry_run: dry }) }); await loadControlCenter(); await refreshAll(); toast('Evaluations updated.'); } catch (e) { toast(e.message); } }
+
+    // ---- Phase 3 Market Validation ----
+    let P3_CRITERIA = [];
+    async function loadValidation() {
+      try {
+        const d = await api('/api/validation');
+        P3_CRITERIA = d.criteria || [];
+        const t = d.targets;
+        document.getElementById('p3-iv-cnt').textContent = `${t.interviews_completed} / ${t.interviews_target}`;
+        document.getElementById('p3-rec-cnt').textContent = `${t.recurring_problems} / ${t.recurring_target}`;
+        document.getElementById('p3-rec-den').textContent = `${t.recurring_problems} of ${t.interviews_completed} completed`;
+        document.getElementById('p3-proto-cnt').textContent = `${t.prototype_interest} / ${t.prototype_target}`;
+        document.getElementById('p3-pilot-cnt').textContent = `${t.pilot_commitments} / ${t.pilot_target}`;
+        document.getElementById('p3-lead-uc').textContent = `Use case: ${t.selected_use_case}`;
+        const rb = document.getElementById('p3-rec-badge');
+        rb.textContent = d.recommendation.toUpperCase();
+        rb.className = `badge ${d.recommendation==='go'?'ok':(d.recommendation==='revise'?'violet':'warn')}`;
+        document.getElementById('p3-rec-reason').textContent = d.recommendation_reason;
+
+        document.getElementById('p3-segments').innerHTML = (d.segments || []).map(s =>
+          `<div class="kpi" style="padding:12px 14px;"><div class="kpi-lbl">${esc(s.label)}</div><div class="kpi-val" style="font-size:20px;min-height:26px;">${s.count} / ${s.target}</div></div>`
+        ).join('');
+
+        document.getElementById('p3-interviews-list').innerHTML = d.interviews.length
+          ? d.interviews.map(iv => `<div class="list-item"><div><strong>${esc(iv.id)} · ${esc(iv.role)} (${esc(iv.segment)})</strong><div class="meta">${esc(iv.interview_date)} · ${esc(iv.org_type)}<br/>${esc(iv.problem_words || iv.recent_example || '')}<br/>${iv.recurring_problem?'<span class="badge ok">Recurring</span> ':''}${iv.prototype_interest?'<span class="badge violet">Prototype</span> ':''}${iv.pilot_commitment?'<span class="badge warn">Pilot</span>':''}</div></div><button class="btn btn-danger btn-sm" onclick="p3DeleteInterview('${esc(iv.id)}')">Delete</button></div>`).join('')
+          : '<p>No real customer interviews logged yet (0 / 20).</p>';
+
+        document.getElementById('p3-hypotheses').innerHTML = d.hypotheses.map(h => `
+          <div class="list-item" style="flex-direction:column;">
+            <div class="row" style="width:100%;justify-content:space-between;">
+              <strong>${esc(h.id)}</strong>
+              <select id="hyp-st-${esc(h.id)}" style="width:130px;padding:4px 8px;font-size:12px;">
+                <option value="pending" ${h.status==='pending'?'selected':''}>pending</option>
+                <option value="supporting" ${h.status==='supporting'?'selected':''}>supporting</option>
+                <option value="mixed" ${h.status==='mixed'?'selected':''}>mixed</option>
+                <option value="refuted" ${h.status==='refuted'?'selected':''}>refuted</option>
+              </select>
+            </div>
+            <div class="meta">${esc(h.statement)}</div>
+            <input id="hyp-note-${esc(h.id)}" value="${esc(h.evidence_notes)}" placeholder="Evidence notes (cite interview IDs)..." style="margin-top:6px;" />
+            <button class="btn btn-outline btn-sm" style="margin-top:6px;" onclick="p3SaveHypothesis('${esc(h.id)}')">Save ${esc(h.id)}</button>
+          </div>`).join('');
+
+        document.getElementById('p3-opportunities').innerHTML = d.opportunities.map(o => `
+          <div class="list-item" style="flex-direction:column;">
+            <div class="row" style="width:100%;justify-content:space-between;">
+              <strong>${esc(o.label)}</strong>
+              <span class="badge ${o.weighted_total!=null?'violet':''}">${o.weighted_total!=null ? o.weighted_total + '%' : 'Unscored'}</span>
+            </div>
+            <div class="grid-2" style="width:100%;margin-top:6px;gap:6px;">
+              ${P3_CRITERIA.map(c => `<label style="font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;gap:6px;">${esc(c.label)} (${Math.round(c.weight*100)}%)<input type="number" min="1" max="5" id="opp-${esc(o.key)}-${esc(c.key)}" value="${o.scores?.[c.key] ?? ''}" placeholder="1-5" style="width:58px;padding:4px 6px;font-size:12px;" /></label>`).join('')}
+            </div>
+            <input id="opp-note-${esc(o.key)}" value="${esc(o.notes)}" placeholder="Evidence notes..." style="margin-top:6px;" />
+            <button class="btn btn-outline btn-sm" style="margin-top:6px;" onclick="p3SaveOpp('${esc(o.key)}')">Compute &amp; Save</button>
+          </div>`).join('');
+
+        document.getElementById('p3-pilots-list').innerHTML = d.pilots.length
+          ? d.pilots.map(p => `<div class="list-item"><div><strong>${esc(p.id)} · ${esc(p.org_participant)}</strong><div class="meta">${esc(p.problem)} · ${esc(p.paid_status)} · ${esc(p.next_action_date)}</div></div></div>`).join('')
+          : '<p>No pilot commitments logged yet.</p>';
+
+        document.getElementById('p3-checklist').innerHTML = d.checklist.map(c =>
+          `<label style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px;cursor:pointer;color:var(--text-secondary);"><input type="checkbox" style="width:auto;margin-top:3px;" ${c.completed?'checked':''} onchange="p3ToggleCheck('${esc(c.item_id)}', this.checked)" /><span>${esc(c.label)}</span></label>`
+        ).join('');
+
+        document.getElementById('p3-guide-body').innerHTML =
+          `<p><strong>Opening:</strong> ${esc(d.guide.opening)}</p>` +
+          `<p><strong>Neutral Concept (after workflow discussion):</strong> ${esc(d.guide.neutral_concept)}</p>` +
+          `<ol style="padding-left:18px;">${d.guide.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ol>`;
+      } catch (e) { toast(e.message); }
+    }
+
+    async function p3SaveInterview() {
+      try {
+        await api('/api/validation/interviews', {
+          method: 'POST',
+          body: JSON.stringify({
+            segment: document.getElementById('p3-seg').value,
+            interview_date: document.getElementById('p3-date').value,
+            role: document.getElementById('p3-role').value,
+            org_type: document.getElementById('p3-org').value,
+            consent_obtained: document.getElementById('p3-consent').checked,
+            problem_words: document.getElementById('p3-prob').value,
+            recent_example: document.getElementById('p3-ex').value,
+            frequency: document.getElementById('p3-freq').value,
+            current_tools: document.getElementById('p3-tools').value,
+            time_cost_impact: document.getElementById('p3-impact').value,
+            failure_points: document.getElementById('p3-fail').value,
+            required_integrations: document.getElementById('p3-int').value,
+            security_needs: document.getElementById('p3-sec').value,
+            concept_reaction: document.getElementById('p3-react').value,
+            main_objections: document.getElementById('p3-obj').value,
+            willing_to_test: document.getElementById('p3-wtt').value,
+            willing_to_pay: document.getElementById('p3-wtp').value,
+            next_step: document.getElementById('p3-next').value,
+            interpretation: document.getElementById('p3-interp').value,
+            recurring_problem: document.getElementById('p3-f-rec').checked,
+            prototype_interest: document.getElementById('p3-f-proto').checked,
+            pilot_commitment: document.getElementById('p3-f-pilot').checked,
+          }),
+        });
+        ['p3-role','p3-org','p3-prob','p3-ex','p3-freq','p3-tools','p3-impact','p3-fail','p3-int','p3-sec','p3-react','p3-obj','p3-wtt','p3-wtp','p3-next','p3-interp'].forEach(id => { document.getElementById(id).value = ''; });
+        ['p3-consent','p3-f-rec','p3-f-proto','p3-f-pilot'].forEach(id => { document.getElementById(id).checked = false; });
+        await loadValidation(); toast('Interview record saved.');
+      } catch (e) { toast(e.message); }
+    }
+    async function p3DeleteInterview(id) { try { await api(`/api/validation/interviews/${id}`, { method: 'DELETE' }); await loadValidation(); toast('Interview deleted.'); } catch (e) { toast(e.message); } }
+    async function p3SaveHypothesis(hid) { try { await api(`/api/validation/hypotheses/${hid}`, { method: 'PATCH', body: JSON.stringify({ status: document.getElementById(`hyp-st-${hid}`).value, evidence_notes: document.getElementById(`hyp-note-${hid}`).value }) }); await loadValidation(); toast(`${hid} updated.`); } catch (e) { toast(e.message); } }
+    async function p3SaveOpp(key) {
+      const scores = {};
+      P3_CRITERIA.forEach(c => { const v = document.getElementById(`opp-${key}-${c.key}`)?.value; if (v !== '') scores[c.key] = Number(v); });
+      try { await api(`/api/validation/opportunities/${key}`, { method: 'PATCH', body: JSON.stringify({ scores, notes: document.getElementById(`opp-note-${key}`).value }) }); await loadValidation(); toast('Opportunity weighted score updated.'); } catch (e) { toast(e.message); }
+    }
+    async function p3ExportReport(fmt) {
+      try {
+        const resp = await fetch(`/api/validation/decision-report?format=${encodeURIComponent(fmt)}`, { headers: apiHeaders() });
+        if (!resp.ok) { const err = await resp.json().catch(() => ({ error: 'Export failed' })); throw new Error(err.error || 'Export failed'); }
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fmt === 'json' ? 'krichvora-phase3-decision-report.json' : 'krichvora-phase3-decision-report.md';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast(`Decision report (.${fmt}) exported.`);
+      } catch (e) { toast(e.message); }
+    }
+    async function p3SavePilot() {
+      try {
+        await api('/api/validation/pilots', {
+          method: 'POST',
+          body: JSON.stringify({
+            org_participant: document.getElementById('pl-org').value,
+            segment_role: document.getElementById('pl-role').value,
+            problem: document.getElementById('pl-prob').value,
+            existing_workflow: document.getElementById('pl-exist').value,
+            proposed_workflow: document.getElementById('pl-prop').value,
+            baseline_metrics: document.getElementById('pl-base').value,
+            required_integrations: document.getElementById('pl-int').value,
+            success_metric: document.getElementById('pl-metric').value,
+            duration: document.getElementById('pl-dur').value,
+            approval_points: document.getElementById('pl-appr').value,
+            data_consent: document.getElementById('pl-consent').value,
+            paid_status: document.getElementById('pl-paid').value,
+            owner_decision_maker: document.getElementById('pl-owner').value,
+            next_action_date: document.getElementById('pl-next').value,
+          }),
+        });
+        ['pl-org','pl-role','pl-prob','pl-exist','pl-prop','pl-base','pl-int','pl-metric','pl-dur','pl-appr','pl-consent','pl-owner','pl-next'].forEach(id => { document.getElementById(id).value = ''; });
+        document.getElementById('pl-paid').value = 'discussion';
+        await loadValidation(); toast('Pilot record added.');
+      } catch (e) { toast(e.message); }
+    }
+    async function p3ToggleCheck(id, completed) { try { await api(`/api/validation/checklist/${id}`, { method: 'PATCH', body: JSON.stringify({ completed }) }); await loadValidation(); } catch (e) { toast(e.message); } }
 
     bootstrap();
   </script>

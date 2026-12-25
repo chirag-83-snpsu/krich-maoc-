@@ -37,6 +37,7 @@ jobs:
             app.py \
             app_ui.py \
             platform_db.py \
+            validation_db.py \
             rbac.py \
             knowledge.py \
             knowledge_loader.py \
