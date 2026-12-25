@@ -1,14 +1,14 @@
-"""LangGraph® Multi-Agent Automated Hub — Full 3D Neon Tubes Dark Glass UI.
+"""KRICHVORA — AI Workforce Platform (Phase 1 Brand Foundation).
 
-Unifies the ENTIRE web application under the interactive 3D Neon Tubes cursor
-experience (`threejs-components@0.0.19/build/cursors/tubes1.min.js`):
-  - Full-viewport fixed 3D WebGL Tubes canvas behind EVERY section
-  - Click anywhere on empty space (or press Shift Colors) to randomize neon
-    tube & light colors AND dynamically re-tint CSS accents app-wide
-  - Obsidian glassmorphic styling across Hero, Live Studio Workbench, Timeline,
-    HITL Approval Sheet, Architecture Directory, Search, Evaluations & Memory
-  - Animated CSS aurora fallback if CDN/WebGL is unavailable offline
-  - Complete SSE streaming & Approve / Edit / Reject / Reply / Skip engine
+Working product name: KRICHVORA (formal trademark & legal name clearance pending
+prior to public commercial launch).
+
+Visual identity:
+  - Deep black / charcoal foundation (#07080c, #0e1017, #131620)
+  - Metallic silver geometric K symbol and KRICHVORA wordmark
+  - Selective violet orbital accent (#8b5cf6 / #7c3aed)
+  - Clean, high-contrast neutral typography (Inter)
+  - No star element, no removed tagline, no registered symbol, no excessive glow
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ import uvicorn
 from langchain_core.messages import HumanMessage
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 from runtime import (
@@ -39,572 +39,460 @@ from utils.models import get_active_provider_info
 from utils.utils import extract_text
 
 ROOT = Path(__file__).resolve().parent
+BRAND_DIR = ROOT / "brand"
 LANGGRAPH_JSON = ROOT / "langgraph.json"
 EVAL_RESULTS_FILE = ROOT / "eval_results.json"
+
+_ALLOWED_BRAND_FILES = {
+    "krichvora-mark-dark.svg": "image/svg+xml",
+    "krichvora-mark-light.svg": "image/svg+xml",
+    "krichvora-mark-mono.svg": "image/svg+xml",
+    "krichvora-wordmark.svg": "image/svg+xml",
+    "brand-tokens.json": "application/json",
+}
 
 INDEX_HTML = r"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>LangGraph® — 3D Multi-Agent Studio</title>
+  <title>KRICHVORA — AI Workforce Platform</title>
+  <meta name="description" content="Turn complex work into coordinated intelligent execution. KRICHVORA coordinates intelligent agents, models, business context, and authorized tools with human oversight." />
+  <link rel="icon" type="image/svg+xml" href="/brand/krichvora-mark-dark.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #03050a;
-      --neon-1: #f967fb;
-      --neon-2: #53bc28;
-      --neon-3: #6958d5;
-      --neon-1-soft: rgba(249, 103, 251, 0.22);
-      --neon-2-soft: rgba(83, 188, 40, 0.18);
-      --neon-3-soft: rgba(105, 88, 213, 0.24);
-      --glass: rgba(9, 13, 22, 0.62);
-      --glass-strong: rgba(8, 11, 20, 0.78);
-      --glass-soft: rgba(255, 255, 255, 0.05);
-      --glass-hover: rgba(255, 255, 255, 0.1);
-      --border: rgba(255, 255, 255, 0.12);
-      --border-strong: rgba(255, 255, 255, 0.26);
-      --text: #f8fafc;
-      --text-muted: rgba(241, 245, 249, 0.74);
-      --text-subtle: rgba(203, 213, 225, 0.56);
-      --ok: #86efac;
-      --ok-bg: rgba(22, 163, 74, 0.18);
-      --ok-border: rgba(134, 239, 172, 0.35);
-      --warn: #fde68a;
-      --warn-bg: rgba(217, 119, 6, 0.2);
-      --warn-border: rgba(253, 230, 138, 0.4);
-      --info: #7dd3fc;
-      --info-bg: rgba(2, 132, 199, 0.2);
-      --info-border: rgba(125, 211, 252, 0.38);
-      --err: #fca5a5;
-      --err-bg: rgba(220, 38, 38, 0.2);
-      --err-border: rgba(252, 165, 165, 0.38);
-      --radius-lg: 20px;
-      --radius-md: 12px;
+      --bg: #07080c;
+      --bg-elevated: #0e1017;
+      --bg-surface: #131620;
+      --bg-input: #0a0c12;
+      --border: rgba(226, 232, 240, 0.11);
+      --border-strong: rgba(226, 232, 240, 0.22);
+      --silver-light: #f8fafc;
+      --silver-mid: #cbd5e1;
+      --silver-dark: #94a3b8;
+      --violet: #8b5cf6;
+      --violet-strong: #7c3aed;
+      --violet-text: #c4b5fd;
+      --violet-soft: rgba(139, 92, 246, 0.13);
+      --violet-border: rgba(167, 139, 250, 0.36);
+      --text: #f4f4f6;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --ok: #4ade80;
+      --ok-bg: rgba(22, 163, 74, 0.13);
+      --ok-border: rgba(74, 222, 128, 0.3);
+      --warn: #fbbf24;
+      --warn-bg: rgba(217, 119, 6, 0.13);
+      --warn-border: rgba(251, 191, 36, 0.34);
+      --err: #f87171;
+      --err-bg: rgba(220, 38, 38, 0.13);
+      --err-border: rgba(248, 113, 113, 0.34);
+      --radius-lg: 16px;
+      --radius-md: 10px;
     }
 
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; color-scheme: dark; }
 
-    /* Sleek Dark Scrollbars */
     ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); }
-    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.32); }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.45); }
 
     body {
       margin: 0;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       color: var(--text);
       background-color: var(--bg);
       -webkit-font-smoothing: antialiased;
-      min-height: 100vh;
+      line-height: 1.5;
       overflow-x: hidden;
     }
 
-    /* Fixed Full-Application 3D Tubes Canvas + Offline Aurora Fallback */
-    @keyframes tubes-aurora {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
-    }
-    .tubes-backdrop {
-      position: fixed; inset: 0; z-index: 0; overflow: hidden;
-      background-color: var(--bg);
-      background-image:
-        radial-gradient(ellipse 58% 52% at 20% 28%, var(--neon-1-soft), transparent 70%),
-        radial-gradient(ellipse 55% 48% at 82% 70%, var(--neon-2-soft), transparent 70%),
-        radial-gradient(ellipse 52% 48% at 50% 50%, var(--neon-3-soft), transparent 72%);
-      background-size: 160% 160%;
-      animation: tubes-aurora 16s ease-in-out infinite;
-    }
-    .tubes-canvas {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      display: block; touch-action: none;
-    }
-    .tubes-scrim {
-      position: fixed; inset: 0; z-index: 1; pointer-events: none;
-      background:
-        radial-gradient(circle at 50% 40%, rgba(3, 5, 10, 0.14) 0%, rgba(3, 5, 10, 0.56) 75%, rgba(3, 5, 10, 0.82) 100%);
-    }
-
-    /* All App Content Sits Cleanly Above the Live 3D Canvas */
-    .app-layer { position: relative; z-index: 2; }
-
-    /* Animations */
-    @keyframes fade-rise {
-      from { opacity: 0; transform: translateY(24px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
     @keyframes step-in {
-      from { opacity: 0; transform: translateY(8px); }
+      from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
-    @keyframes pulse-dot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.42; transform: scale(0.84); }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
     }
-    .fade-rise { opacity: 0; animation: fade-rise 0.8s ease-out forwards; }
-    .delay-0 { animation-delay: 0s; }
-    .delay-200 { animation-delay: 0.2s; }
-    .delay-400 { animation-delay: 0.4s; }
 
-    /* Persistent Glass Navigation Bar */
+    /* Metallic Silver Wordmark */
+    .wordmark-text {
+      font-family: 'Inter', sans-serif;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      background: linear-gradient(180deg, var(--silver-light) 0%, var(--silver-mid) 52%, var(--silver-dark) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+
+    /* Navigation Bar */
     .nav-shell {
       position: fixed; top: 0; left: 0; right: 0; z-index: 50;
-      transition: background-color 0.3s ease, border-color 0.3s ease, backdrop-filter 0.3s ease;
-    }
-    .nav-shell.scrolled {
-      background: rgba(5, 8, 16, 0.72);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      background: rgba(7, 8, 12, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
     }
     .nav-inner {
-      max-width: 1280px; margin: 0 auto; padding: 20px 32px;
+      max-width: 1280px; margin: 0 auto; padding: 16px 32px;
       display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
     }
-    .brand {
-      font-family: 'Instrument Serif', serif; font-size: 30px; font-weight: 400;
-      line-height: 1; color: var(--text); text-decoration: none; letter-spacing: -0.5px;
-      justify-self: start; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85);
+    .brand-link {
+      display: inline-flex; align-items: center; gap: 11px; text-decoration: none;
+      justify-self: start;
     }
-    .brand sup { font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 500; margin-left: 2px; color: var(--neon-1); }
+    .brand-link .wordmark-text { font-size: 16px; }
     .nav-links { display: flex; align-items: center; gap: 36px; list-style: none; margin: 0; padding: 0; }
     .nav-links a {
-      font-size: 14px; font-weight: 500; color: rgba(248, 250, 252, 0.85); text-decoration: none;
-      padding-bottom: 3px; border-bottom: 1.5px solid transparent;
-      transition: border-color 0.2s ease, color 0.2s ease;
-      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
+      font-size: 13.5px; font-weight: 500; color: var(--text-secondary); text-decoration: none;
+      padding-bottom: 2px; border-bottom: 1.5px solid transparent;
+      transition: color 0.18s ease, border-color 0.18s ease;
     }
-    .nav-links a:hover, .nav-links a:focus-visible { border-bottom-color: var(--neon-1); color: #ffffff; }
+    .nav-links a:hover, .nav-links a:focus-visible { color: var(--text); border-bottom-color: var(--violet); }
     .nav-cta-wrap { justify-self: end; display: flex; align-items: center; gap: 10px; }
 
-    /* Pill Buttons (Glass & High-Contrast White) */
-    .pill-btn {
+    /* Buttons */
+    .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      border: 1px solid transparent; border-radius: 9999px;
-      background: #ffffff; color: #050810;
-      font-family: 'Inter', sans-serif; font-weight: 600; text-decoration: none; cursor: pointer;
-      white-space: nowrap;
-      transition: transform 0.2s ease, box-shadow 0.25s ease, background-color 0.2s ease, border-color 0.2s ease;
-      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+      border-radius: 8px; font-family: inherit; font-weight: 500; font-size: 14px;
+      text-decoration: none; cursor: pointer; white-space: nowrap;
+      border: 1px solid transparent;
+      transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
     }
-    .pill-btn:hover:not(:disabled) {
-      transform: scale(1.03);
-      box-shadow: 0 0 22px var(--neon-1-soft), 0 8px 26px rgba(0, 0, 0, 0.45);
-    }
-    .pill-btn:active:not(:disabled) { transform: scale(0.985); }
-    .pill-btn:disabled { opacity: 0.42; cursor: not-allowed; }
-    .pill-btn-sm { padding: 10px 22px; font-size: 13.5px; }
-    .pill-btn-xs { padding: 7px 14px; font-size: 12px; font-weight: 500; box-shadow: none; }
-    .pill-btn-hero { padding: 18px 46px; font-size: 15.5px; }
-    .pill-btn-glass {
-      background: rgba(255, 255, 255, 0.08); color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      box-shadow: none;
-    }
-    .pill-btn-glass:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.16);
-      border-color: var(--neon-1);
-    }
-    .pill-btn-danger {
-      background: var(--err-bg); color: var(--err); border: 1px solid var(--err-border); box-shadow: none;
-    }
-    .swatches { display: inline-flex; align-items: center; gap: 4px; }
-    .swatch-dot {
-      width: 9px; height: 9px; border-radius: 9999px;
-      border: 1px solid rgba(255, 255, 255, 0.7); display: inline-block;
-    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--silver-light); color: #07080c; padding: 10px 20px; }
+    .btn-primary:hover:not(:disabled) { background: #e2e8f0; }
+    .btn-accent { background: var(--violet-strong); color: #ffffff; padding: 10px 20px; }
+    .btn-accent:hover:not(:disabled) { background: var(--violet); }
+    .btn-outline { background: transparent; color: var(--text); border-color: var(--border-strong); padding: 10px 20px; }
+    .btn-outline:hover:not(:disabled) { background: rgba(255, 255, 255, 0.05); border-color: var(--silver-mid); }
+    .btn-danger { background: var(--err-bg); color: var(--err); border-color: var(--err-border); padding: 8px 14px; font-size: 12.5px; }
+    .btn-sm { padding: 7px 14px; font-size: 12.5px; }
+    .btn-lg { padding: 13px 26px; font-size: 14.5px; font-weight: 600; }
 
-    /* Glass Status Pills */
-    .status-pill {
-      display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 9999px;
-      font-size: 12px; font-weight: 500; line-height: 1.2;
-      background: rgba(255, 255, 255, 0.08); border: 1px solid var(--border); color: var(--text);
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    /* Status Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px;
+      border-radius: 9999px; font-size: 12px; font-weight: 500; line-height: 1.2;
+      background: var(--bg-surface); border: 1px solid var(--border); color: var(--text-secondary);
     }
-    .status-pill.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
-    .status-pill.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
-    .status-pill.info { background: var(--info-bg); border-color: var(--info-border); color: var(--info); }
-    .status-pill.err { background: var(--err-bg); border-color: var(--err-border); color: var(--err); }
-    .dot { width: 7px; height: 7px; border-radius: 9999px; background: currentColor; flex-shrink: 0; }
-    .dot.pulse { animation: pulse-dot 1.6s infinite; }
+    .badge.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+    .badge.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+    .badge.violet { background: var(--violet-soft); border-color: var(--violet-border); color: var(--violet-text); }
+    .badge.err { background: var(--err-bg); border-color: var(--err-border); color: var(--err); }
+    .dot { width: 6px; height: 6px; border-radius: 9999px; background: currentColor; flex-shrink: 0; }
+    .dot.pulse { animation: pulse-soft 1.6s ease-in-out infinite; }
 
-    /* Hero Section */
+    /* Hero Section — Restrained Enterprise Dark Foundation + Violet Orbital Motif */
     .hero {
-      position: relative; min-height: 100vh; width: 100%;
-      display: flex; align-items: center; justify-content: center;
-      padding: 120px 32px 110px; text-align: center;
+      position: relative; overflow: hidden;
+      padding: 152px 32px 92px;
+      border-bottom: 1px solid var(--border);
+      background:
+        radial-gradient(ellipse 64% 50% at 50% -6%, rgba(124, 58, 237, 0.14), transparent 70%),
+        var(--bg);
     }
-    .hero-content {
-      max-width: 1120px; width: 100%;
-      display: flex; flex-direction: column; align-items: center;
+    .hero-orbit {
+      position: absolute; top: 50%; left: 50%; width: 920px; height: 420px;
+      transform: translate(-50%, -44%) rotate(-14deg);
+      pointer-events: none; opacity: 0.42;
     }
-    .hero-status { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 30px; }
+    .hero-inner {
+      position: relative; z-index: 1; max-width: 1280px; margin: 0 auto;
+      display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 48px; align-items: center;
+    }
+    .eyebrow {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.14em; color: var(--violet-text); margin-bottom: 14px;
+    }
     .hero h1 {
-      font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 86px;
-      line-height: 0.94; letter-spacing: -2.46px; color: #ffffff;
-      margin: 0 0 24px; max-width: 980px; user-select: none;
-      text-shadow: 0 0 28px rgba(0, 0, 0, 0.95), 0 4px 20px rgba(0, 0, 0, 0.7);
+      font-size: 56px; font-weight: 600; line-height: 1.06; letter-spacing: -0.035em;
+      margin: 0 0 20px; color: var(--silver-light);
     }
-    .hero h1 em {
-      font-style: normal;
-      background: linear-gradient(90deg, #ffffff 0%, var(--neon-1) 50%, var(--neon-3) 100%);
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-      text-shadow: none;
+    .hero h1 .muted-accent { color: var(--silver-dark); }
+    .hero-sub {
+      font-size: 17px; line-height: 1.65; color: var(--text-secondary);
+      max-width: 600px; margin: 0 0 32px;
     }
-    .hero p {
-      font-size: 18px; line-height: 1.625; color: rgba(241, 245, 249, 0.85);
-      max-width: 650px; margin: 0 auto; text-wrap: balance;
-      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.9);
-    }
-    .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 42px; }
-    .hero-hint {
-      position: absolute; bottom: 32px; left: 50%; transform: translateX(-50%);
-      pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
-      color: rgba(255, 255, 255, 0.56); font-size: 11px; font-weight: 500;
-      text-transform: uppercase; letter-spacing: 0.16em;
-      animation: pulse-dot 2.8s ease-in-out infinite;
-    }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 32px; }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 10px; }
 
-    /* Sections */
-    .section {
-      max-width: 1280px; margin: 0 auto; padding: 80px 32px;
-      scroll-margin-top: 84px;
+    /* Hero Right Summary Card */
+    .hero-panel {
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 26px;
     }
-    #memory { scroll-margin-top: 96px; }
+    .hero-panel-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    .hero-panel-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); }
+    .pillar-list { display: flex; flex-direction: column; gap: 14px; }
+    .pillar-item { display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; }
+    .pillar-num { font-size: 12px; font-weight: 600; color: var(--violet-text); padding-top: 2px; font-variant-numeric: tabular-nums; }
+    .pillar-item strong { display: block; font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+    .pillar-item span { font-size: 13px; color: var(--text-muted); line-height: 1.45; }
+
+    /* Section Shell */
+    .section { max-width: 1280px; margin: 0 auto; padding: 76px 32px; border-top: 1px solid var(--border); scroll-margin-top: 72px; }
+    .section:first-of-type { border-top: none; }
+    #memory { scroll-margin-top: 84px; }
     .section-header {
       display: flex; justify-content: space-between; align-items: flex-end;
       flex-wrap: wrap; gap: 16px; margin-bottom: 28px;
     }
-    .eyebrow {
-      font-size: 11px; font-weight: 600; text-transform: uppercase;
-      letter-spacing: 0.16em; color: var(--neon-1); margin-bottom: 8px;
-      text-shadow: 0 0 18px var(--neon-1-soft);
-    }
-    .section-title {
-      font-family: 'Instrument Serif', serif; font-size: 50px; font-weight: 400;
-      line-height: 0.96; letter-spacing: -1.4px; color: #ffffff; margin: 0;
-      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.75);
-    }
-    .section-sub {
-      font-size: 14px; line-height: 1.6; color: var(--text-muted); max-width: 440px; margin: 0;
-    }
+    .section-title { font-size: 34px; font-weight: 600; line-height: 1.12; letter-spacing: -0.025em; margin: 0; color: var(--silver-light); }
+    .section-sub { font-size: 14.5px; line-height: 1.6; color: var(--text-muted); max-width: 460px; margin: 0; }
 
-    /* Balanced 6-Column Glass Team Rail */
+    /* Balanced 6-Column Module Rail */
     .team-rail {
       display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 10px; margin-bottom: 16px;
+      gap: 1px; background: var(--border); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden; margin-bottom: 16px;
     }
     .rail-item {
-      border: 1px solid var(--border); border-radius: 14px;
-      background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      padding: 14px 16px; text-align: left; cursor: pointer;
-      display: flex; flex-direction: column; gap: 5px;
-      transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.25s ease;
+      border: none; background: var(--bg-elevated); padding: 14px 16px; text-align: left;
+      cursor: pointer; display: flex; flex-direction: column; gap: 5px;
+      border-top: 2px solid transparent;
+      transition: background-color 0.16s ease, border-color 0.16s ease;
     }
-    .rail-item:hover {
-      transform: translateY(-2px); background: rgba(255, 255, 255, 0.09); border-color: var(--border-strong);
-    }
-    .rail-item.active {
-      background: #ffffff; border-color: #ffffff;
-      box-shadow: 0 0 26px var(--neon-1-soft), 0 10px 30px rgba(0, 0, 0, 0.45);
-    }
+    .rail-item:hover { background: var(--bg-surface); }
+    .rail-item.active { background: var(--bg-surface); border-top-color: var(--violet); }
     .rail-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .rail-num { font-family: 'Instrument Serif', serif; font-size: 18px; line-height: 1; color: var(--text-subtle); }
-    .rail-item.active .rail-num { color: rgba(5, 8, 16, 0.55); }
-    .rail-tag { font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--neon-1); }
-    .rail-item.active .rail-tag { color: #050810; opacity: 0.65; }
-    .rail-name { font-size: 13px; font-weight: 600; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .rail-item.active .rail-name { color: #050810; }
+    .rail-num { font-size: 11px; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .rail-item.active .rail-num { color: var(--violet-text); }
+    .rail-tag { font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+    .rail-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    /* Glass Architectural Stepper */
+    /* Architectural Stepper */
     .stepper {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 13px 20px; border: 1px solid var(--border); border-radius: 14px;
-      background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      margin-bottom: 18px; overflow-x: auto;
+      padding: 12px 20px; border: 1px solid var(--border); border-radius: 12px;
+      background: var(--bg-elevated); margin-bottom: 16px; overflow-x: auto;
     }
     .step-stage {
       display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
-      font-size: 12px; font-weight: 500; color: var(--text-subtle); padding: 3px 2px;
-      transition: color 0.25s ease;
+      font-size: 12.5px; font-weight: 500; color: var(--text-muted); padding: 3px 2px;
     }
     .step-stage .s-dot {
       width: 21px; height: 21px; border-radius: 9999px;
-      border: 1px solid var(--border-strong); background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-strong); background: var(--bg-input);
       display: inline-flex; align-items: center; justify-content: center;
-      font-size: 10px; font-weight: 600; color: var(--text-muted);
+      font-size: 10px; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums;
     }
     .step-stage.done { color: var(--ok); }
-    .step-stage.done .s-dot { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); box-shadow: 0 0 12px rgba(134, 239, 172, 0.35); }
+    .step-stage.done .s-dot { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
     .step-stage.paused { color: var(--warn); }
-    .step-stage.paused .s-dot { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); box-shadow: 0 0 12px rgba(253, 230, 138, 0.4); }
-    .step-stage.active { color: #ffffff; font-weight: 600; }
-    .step-stage.active .s-dot { background: var(--neon-1); border-color: var(--neon-1); color: #050810; box-shadow: 0 0 16px var(--neon-1); }
+    .step-stage.paused .s-dot { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+    .step-stage.active { color: var(--text); }
+    .step-stage.active .s-dot { background: var(--violet-soft); border-color: var(--violet); color: var(--violet-text); }
     .step-line { flex: 1; min-width: 18px; height: 1px; background: var(--border); margin: 0 12px; }
 
-    /* Unified Dark Glass Workbench Frame */
+    /* Side-by-Side Workforce Workbench */
     .workbench {
       display: grid; grid-template-columns: minmax(360px, 43%) minmax(0, 57%);
       border: 1px solid var(--border); border-radius: var(--radius-lg);
-      overflow: hidden;
-      background: var(--glass);
-      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
-      box-shadow: 0 28px 80px -24px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
-      min-height: 560px;
+      overflow: hidden; background: var(--bg-elevated); min-height: 560px;
     }
-    .wb-left {
-      background: rgba(6, 9, 18, 0.46); border-right: 1px solid var(--border);
-      display: flex; flex-direction: column; min-width: 0;
-    }
-    .wb-right { display: flex; flex-direction: column; min-width: 0; background: rgba(9, 13, 22, 0.32); }
+    .wb-left { background: var(--bg-elevated); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-width: 0; }
+    .wb-right { background: #0b0d13; display: flex; flex-direction: column; min-width: 0; }
 
     .composer-pane { padding: 22px 24px 18px; border-bottom: 1px solid var(--border); }
-    .composer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
-    .composer-title { font-family: 'Instrument Serif', serif; font-size: 30px; font-weight: 400; letter-spacing: -0.5px; line-height: 1.05; margin: 0; color: #ffffff; }
-    .composer-desc { font-size: 12.5px; line-height: 1.5; color: var(--text-muted); margin: 0 0 12px; }
+    .composer-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .composer-title { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; margin: 0; color: var(--silver-light); }
+    .composer-desc { font-size: 13px; line-height: 1.5; color: var(--text-muted); margin: 0 0 12px; }
     .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
     .preset-chip {
-      font-size: 11.5px; font-weight: 500; padding: 5px 11px; border-radius: 9999px;
-      background: var(--glass-soft); border: 1px solid var(--border); color: var(--text-muted);
-      cursor: pointer; transition: all 0.18s ease;
+      font-size: 11.5px; font-weight: 500; padding: 5px 10px; border-radius: 6px;
+      background: var(--bg-surface); border: 1px solid var(--border); color: var(--text-secondary);
+      cursor: pointer; transition: border-color 0.16s ease, color 0.16s ease;
     }
-    .preset-chip:hover { border-color: var(--neon-1); color: #ffffff; background: var(--glass-hover); }
+    .preset-chip:hover { border-color: var(--violet-border); color: var(--text); }
     .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
     .field-label {
-      display: block; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em;
-      text-transform: uppercase; color: var(--text-subtle); margin-bottom: 5px;
+      display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--text-muted); margin-bottom: 5px;
     }
     input, textarea {
-      width: 100%; background: rgba(255, 255, 255, 0.06); color: #ffffff;
+      width: 100%; background: var(--bg-input); color: var(--text);
       border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px;
-      font-family: 'Inter', sans-serif; font-size: 13.5px; line-height: 1.5;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+      font-family: inherit; font-size: 13.5px; line-height: 1.5;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
     }
-    input::placeholder, textarea::placeholder { color: rgba(203, 213, 225, 0.4); }
+    input::placeholder, textarea::placeholder { color: #64748b; }
     input:focus, textarea:focus {
-      outline: none; border-color: var(--neon-1); background: rgba(255, 255, 255, 0.09);
-      box-shadow: 0 0 0 3px var(--neon-1-soft);
+      outline: none; border-color: var(--violet); box-shadow: 0 0 0 3px var(--violet-soft);
     }
-    textarea { min-height: 78px; max-height: 160px; resize: none; }
+    textarea { min-height: 80px; max-height: 160px; resize: none; }
     .composer-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    .kbd-hint { font-size: 11px; color: var(--text-subtle); }
+    .kbd-hint { font-size: 11px; color: var(--text-muted); }
 
-    /* Live Timeline */
+    /* Execution Timeline */
     .timeline-pane { flex: 1; display: flex; flex-direction: column; padding: 16px 24px 18px; min-height: 220px; }
     .pane-subhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .pane-subhead .lbl { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-subtle); }
-    .timeline {
-      position: relative; display: flex; flex-direction: column; gap: 10px;
-      max-height: 310px; overflow-y: auto; padding-left: 18px; padding-right: 4px;
-    }
-    .timeline::before {
-      content: ''; position: absolute; left: 5px; top: 8px; bottom: 8px;
-      width: 1px; background: linear-gradient(180deg, var(--neon-1), var(--neon-3), rgba(255,255,255,0.1));
-    }
+    .pane-subhead .lbl { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); }
+    .timeline { position: relative; display: flex; flex-direction: column; gap: 10px; max-height: 310px; overflow-y: auto; padding-left: 18px; padding-right: 4px; }
+    .timeline::before { content: ''; position: absolute; left: 5px; top: 8px; bottom: 8px; width: 1px; background: var(--border-strong); }
     .timeline.empty { padding-left: 0; }
     .timeline.empty::before { display: none; }
     .timeline-empty {
-      font-size: 13px; color: var(--text-subtle); line-height: 1.6;
-      padding: 20px 14px; border: 1px dashed var(--border); border-radius: 12px;
-      text-align: center; background: rgba(255, 255, 255, 0.025);
+      font-size: 13px; color: var(--text-muted); line-height: 1.6;
+      padding: 20px 14px; border: 1px dashed var(--border); border-radius: 10px;
+      text-align: center; background: var(--bg-input);
     }
     .step-item {
-      position: relative; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border);
-      border-radius: 10px; padding: 10px 12px; animation: step-in 0.28s ease-out both;
+      position: relative; background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; animation: step-in 0.25s ease-out both;
     }
     .step-item::before {
       content: ''; position: absolute; left: -17px; top: 14px; width: 9px; height: 9px;
-      border-radius: 9999px; background: var(--neon-3); border: 2px solid #060912;
-      box-shadow: 0 0 10px var(--neon-3);
+      border-radius: 9999px; background: var(--silver-mid); border: 2px solid var(--bg-elevated);
     }
-    .step-item.kind-handoff::before { background: var(--neon-1); box-shadow: 0 0 10px var(--neon-1); }
-    .step-item.kind-router::before { background: #a78bfa; box-shadow: 0 0 10px #a78bfa; }
-    .step-item.kind-memory::before { background: var(--neon-2); box-shadow: 0 0 10px var(--neon-2); }
-    .step-item.kind-hitl::before { background: #fbbf24; box-shadow: 0 0 10px #fbbf24; }
-    .step-item.kind-grader::before { background: #38bdf8; box-shadow: 0 0 10px #38bdf8; }
+    .step-item.kind-handoff::before { background: var(--violet); }
+    .step-item.kind-router::before { background: var(--violet-text); }
+    .step-item.kind-memory::before { background: var(--ok); }
+    .step-item.kind-hitl::before { background: var(--warn); }
     .step-item.kind-hitl { background: var(--warn-bg); border-color: var(--warn-border); }
     .step-item.kind-memory { background: var(--ok-bg); border-color: var(--ok-border); }
     .step-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .step-title { font-size: 12.5px; font-weight: 600; color: #ffffff; }
-    .step-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--text-subtle); }
-    .step-role { font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-subtle); margin: 2px 0 4px; }
+    .step-title { font-size: 12.5px; font-weight: 600; color: var(--text); }
+    .step-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--text-muted); }
+    .step-role { font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin: 2px 0 4px; }
     .step-detail {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
-      line-height: 1.48; color: var(--text-muted); white-space: pre-wrap; word-break: break-word; margin: 0;
+      line-height: 1.48; color: var(--text-secondary); white-space: pre-wrap; word-break: break-word; margin: 0;
     }
     .step-details-toggle { margin-top: 4px; }
-    .step-details-toggle summary { font-size: 11px; font-weight: 500; color: var(--neon-1); cursor: pointer; user-select: none; }
+    .step-details-toggle summary { font-size: 11px; font-weight: 500; color: var(--violet-text); cursor: pointer; user-select: none; }
 
     /* Output Pane */
-    .output-head {
-      padding: 18px 26px; border-bottom: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    }
+    .output-head { padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .output-head-left { display: flex; align-items: center; gap: 10px; }
-    .output-head h4 { font-family: 'Instrument Serif', serif; font-size: 28px; font-weight: 400; margin: 0; color: #ffffff; }
+    .output-head h4 { font-size: 16px; font-weight: 600; margin: 0; color: var(--silver-light); }
     .output-tools { display: flex; align-items: center; gap: 6px; }
-    .output-scroll { flex: 1; padding: 24px 26px; overflow-y: auto; max-height: 540px; display: flex; flex-direction: column; gap: 16px; }
+    .output-scroll { flex: 1; padding: 24px; overflow-y: auto; max-height: 540px; display: flex; flex-direction: column; gap: 16px; }
 
-    /* HITL Approval Sheet */
-    .hitl-panel {
-      display: none; border: 1px solid var(--warn-border); background: var(--warn-bg);
-      border-radius: 14px; padding: 16px 18px; animation: step-in 0.3s ease-out both;
-    }
+    /* Human Approval Gate */
+    .hitl-panel { display: none; border: 1px solid var(--warn-border); background: var(--warn-bg); border-radius: 12px; padding: 16px 18px; animation: step-in 0.28s ease-out both; }
     .hitl-panel.visible { display: block; }
     .hitl-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--warn); margin-bottom: 8px; }
     .hitl-prompt {
       font-size: 13px; line-height: 1.55; color: #fefce8; white-space: pre-wrap;
-      background: rgba(0, 0, 0, 0.32); border: 1px solid var(--warn-border);
-      border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; max-height: 170px; overflow: auto;
+      background: rgba(7, 8, 12, 0.55); border: 1px solid var(--warn-border);
+      border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; max-height: 170px; overflow: auto;
     }
     .hitl-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
-    /* Markdown Output Canvas */
+    /* Markdown Output */
     .output-body { flex: 1; font-size: 14.5px; line-height: 1.72; color: var(--text); word-break: break-word; }
-    .output-body p { margin: 0 0 12px; color: rgba(248, 250, 252, 0.9); }
-    .output-body h1, .output-body h2, .output-body h3 { font-family: 'Instrument Serif', serif; font-weight: 400; line-height: 1.12; margin: 18px 0 8px; color: #ffffff; }
-    .output-body h1 { font-size: 32px; }
-    .output-body h2 { font-size: 26px; }
-    .output-body h3 { font-size: 21px; }
+    .output-body p { margin: 0 0 12px; color: var(--text-secondary); }
+    .output-body h1, .output-body h2, .output-body h3 { font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; margin: 18px 0 8px; color: var(--silver-light); }
+    .output-body h1 { font-size: 24px; }
+    .output-body h2 { font-size: 19px; }
+    .output-body h3 { font-size: 16px; }
     .output-body ul, .output-body ol { margin: 6px 0 14px; padding-left: 22px; }
-    .output-body li { margin: 4px 0; color: rgba(248, 250, 252, 0.88); }
-    .output-body code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
-      background: rgba(255, 255, 255, 0.1); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; color: #f8fafc;
-    }
-    .output-body pre {
-      background: rgba(0, 0, 0, 0.55); border: 1px solid var(--border); border-radius: 12px;
-      padding: 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; margin: 10px 0 14px;
-    }
+    .output-body li { margin: 4px 0; color: var(--text-secondary); }
+    .output-body code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; color: var(--silver-light); }
+    .output-body pre { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; margin: 10px 0 14px; }
     .output-body pre code { background: none; border: none; padding: 0; }
-    .output-body a { color: var(--info); text-decoration: underline; text-underline-offset: 3px; }
-    .output-empty {
-      height: 100%; min-height: 280px; display: flex; flex-direction: column;
-      justify-content: center; align-items: center; text-align: center; gap: 16px; color: var(--text-subtle);
-    }
-    .output-empty h5 { font-family: 'Instrument Serif', serif; font-size: 32px; font-weight: 400; margin: 0; color: #ffffff; }
-    .guide-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; font-size: 12px; }
-    .guide-steps span {
-      padding: 6px 12px; border-radius: 9999px; background: var(--glass-soft); border: 1px solid var(--border); color: var(--text-muted);
-    }
-    .raw-pre {
-      margin: 0; background: rgba(0, 0, 0, 0.48); border: 1px solid var(--border); border-radius: 12px;
-      padding: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px; line-height: 1.55; white-space: pre-wrap; color: var(--text-muted);
-    }
+    .output-body a { color: var(--violet-text); text-decoration: underline; text-underline-offset: 3px; }
+    .output-empty { height: 100%; min-height: 280px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 14px; color: var(--text-muted); }
+    .output-empty h5 { font-size: 18px; font-weight: 600; margin: 0; color: var(--silver-light); }
+    .guide-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; font-size: 12px; }
+    .guide-steps span { padding: 5px 11px; border-radius: 6px; background: var(--bg-surface); border: 1px solid var(--border); color: var(--text-secondary); }
+    .raw-pre { margin: 0; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55; white-space: pre-wrap; color: var(--text-secondary); }
 
-    /* Recent Sessions Bar */
-    .wb-footer {
-      border-top: 1px solid var(--border); background: rgba(6, 9, 18, 0.5);
-      padding: 12px 26px; display: flex; align-items: center; justify-content: space-between;
-      flex-wrap: wrap; gap: 10px;
-    }
+    /* Session Footer */
+    .wb-footer { border-top: 1px solid var(--border); background: var(--bg-elevated); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
     .threads-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .thread-chip {
-      border: 1px solid var(--border); background: var(--glass-soft); color: var(--text-muted);
-      border-radius: 9999px; padding: 5px 11px; font-size: 11.5px; font-weight: 500;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-      transition: all 0.18s ease;
-    }
-    .thread-chip:hover { border-color: var(--neon-1); color: #ffffff; }
+    .thread-chip { border: 1px solid var(--border); background: var(--bg-surface); color: var(--text-secondary); border-radius: 6px; padding: 4px 10px; font-size: 11.5px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .thread-chip:hover { border-color: var(--violet-border); color: var(--text); }
     .thread-chip .t-dot { width: 6px; height: 6px; border-radius: 9999px; background: var(--ok); }
     .thread-chip .t-dot.interrupted { background: var(--warn); }
     .thread-chip .t-dot.error { background: var(--err); }
-    .session-meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--text-subtle); }
+    .session-meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--text-muted); }
 
-    /* Glass Numbered Architectural Index */
-    .index-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
-    }
+    /* Architectural Registry */
+    .index-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .index-row {
-      display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px;
-      padding: 18px 22px; border: 1px solid var(--border); border-radius: 16px;
-      background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+      display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 14px;
+      padding: 18px 20px; border: 1px solid var(--border); border-radius: 12px;
+      background: var(--bg-elevated); transition: border-color 0.16s ease, background-color 0.16s ease;
     }
-    .index-row:hover { transform: translateY(-2px); border-color: var(--neon-1); background: rgba(255, 255, 255, 0.08); }
-    .index-num { font-family: 'Instrument Serif', serif; font-size: 26px; color: var(--neon-1); }
-    .index-name { font-family: 'Instrument Serif', serif; font-size: 25px; line-height: 1.1; color: #ffffff; }
-    .index-path {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px; color: var(--text-subtle); margin-top: 3px; word-break: normal; overflow-wrap: break-word;
-    }
-    .index-action {
-      font-size: 12px; font-weight: 500; color: #ffffff;
-      padding: 6px 12px; border-radius: 9999px; border: 1px solid var(--border-strong);
-      background: var(--glass-soft); cursor: pointer; transition: all 0.2s ease;
-    }
-    .index-action:hover { background: #ffffff; color: #050810; border-color: #ffffff; }
+    .index-row:hover { border-color: var(--violet-border); background: var(--bg-surface); }
+    .index-num { font-size: 12px; font-weight: 600; color: var(--violet-text); font-variant-numeric: tabular-nums; }
+    .index-name { font-size: 15.5px; font-weight: 600; color: var(--silver-light); }
+    .index-path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--text-muted); margin-top: 3px; word-break: normal; overflow-wrap: break-word; }
 
-    /* Glass KPI Strip & Auxiliary Cards */
-    .kpi-grid {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px; margin-bottom: 22px;
-    }
-    .kpi-card {
-      background: var(--glass); border: 1px solid var(--border); border-radius: 16px;
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      padding: 22px 26px; display: flex; flex-direction: column; justify-content: space-between;
-    }
-    .kpi-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-subtle); margin-bottom: 6px; }
-    .kpi-value {
-      font-family: 'Instrument Serif', serif; font-size: 42px; line-height: 1.05;
-      min-height: 44px; display: flex; align-items: flex-end; letter-spacing: -1px; color: #ffffff;
-    }
+    /* Brand Identity Preview Row */
+    .brand-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .brand-card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+    .brand-preview { height: 84px; border-radius: 8px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); padding: 12px; }
+    .brand-preview.dark { background: #090a0f; }
+    .brand-preview.light { background: #f8fafc; }
+    .brand-preview img { max-height: 54px; max-width: 100%; }
+    .brand-card strong { font-size: 13px; color: var(--text); display: block; }
+    .brand-card span { font-size: 12px; color: var(--text-muted); }
+
+    /* KPI Strip & Auxiliary Cards */
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .kpi-card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px; padding: 22px 24px; display: flex; flex-direction: column; justify-content: space-between; }
+    .kpi-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 6px; }
+    .kpi-value { font-size: 32px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; min-height: 36px; display: flex; align-items: flex-end; color: var(--silver-light); }
     .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
 
-    .aux-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-    .panel {
-      background: var(--glass); border: 1px solid var(--border); border-radius: var(--radius-lg);
-      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-      padding: 26px; display: flex; flex-direction: column; gap: 12px;
-    }
-    .panel h3 { font-family: 'Instrument Serif', serif; font-size: 32px; font-weight: 400; margin: 0; color: #ffffff; }
+    .aux-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .panel { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+    .panel h3 { font-size: 20px; font-weight: 600; letter-spacing: -0.015em; margin: 0; color: var(--silver-light); }
     .panel p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--text-muted); }
     .search-row { display: flex; gap: 8px; }
     .result-list { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
-    .result-card {
-      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
-    }
-    .result-card a { font-size: 13.5px; font-weight: 600; color: #ffffff; text-decoration: none; }
-    .result-card a:hover { color: var(--neon-1); text-decoration: underline; }
-    .result-card .rc-meta { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--neon-1); margin: 3px 0 5px; }
-    .result-card p { font-size: 12.5px; line-height: 1.5; color: var(--text-muted); margin: 0; }
+    .result-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .result-card a { font-size: 13.5px; font-weight: 600; color: var(--silver-light); text-decoration: none; }
+    .result-card a:hover { color: var(--violet-text); text-decoration: underline; }
+    .result-card .rc-meta { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--violet-text); margin: 3px 0 5px; }
+    .result-card p { font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); margin: 0; }
 
-    .eval-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
-    }
-    .eval-row strong { font-size: 13px; color: #ffffff; }
-    .eval-row .ev-sub { font-size: 11.5px; color: var(--text-subtle); }
+    .eval-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+    .eval-row strong { font-size: 13px; color: var(--text); }
+    .eval-row .ev-sub { font-size: 11.5px; color: var(--text-muted); }
 
-    .memory-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 8px; }
-    .mem-col {
-      background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
-    }
-    .mem-col h4 { font-family: 'Instrument Serif', serif; font-size: 23px; font-weight: 400; margin: 0 0 10px; color: #ffffff; }
-    .mem-entry { font-size: 12.5px; line-height: 1.5; color: var(--text-muted); padding: 8px 0; border-top: 1px solid var(--border); }
+    .memory-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 6px; }
+    .mem-col { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .mem-col h4 { font-size: 14px; font-weight: 600; margin: 0 0 10px; color: var(--silver-light); }
+    .mem-entry { font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); padding: 8px 0; border-top: 1px solid var(--border); }
     .mem-entry:first-of-type { border-top: none; padding-top: 2px; }
 
+    /* Footer */
     footer {
-      border-top: 1px solid var(--border); padding: 40px 32px; text-align: center;
-      color: var(--text-subtle); font-size: 13px;
-      background: rgba(3, 5, 10, 0.55); backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border); padding: 44px 32px;
+      background: var(--bg-elevated);
     }
-    footer strong { font-family: 'Instrument Serif', serif; font-size: 22px; font-weight: 400; color: #ffffff; margin-right: 8px; }
+    .footer-inner {
+      max-width: 1280px; margin: 0 auto;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+    }
+    .footer-note { font-size: 12.5px; color: var(--text-muted); max-width: 600px; line-height: 1.55; }
+    .footer-links { display: flex; gap: 18px; flex-wrap: wrap; }
+    .footer-links a { font-size: 12.5px; color: var(--text-secondary); text-decoration: none; }
+    .footer-links a:hover { color: var(--violet-text); }
 
     /* Responsive */
     @media (max-width: 1100px) {
+      .hero-inner { grid-template-columns: 1fr; }
       .team-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .workbench { grid-template-columns: 1fr; }
       .wb-left { border-right: none; border-bottom: 1px solid var(--border); }
+      .brand-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .memory-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 900px) {
@@ -614,295 +502,363 @@ INDEX_HTML = r"""<!doctype html>
     }
     @media (max-width: 640px) {
       .team-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .field-grid { grid-template-columns: 1fr; }
-      .nav-inner { padding: 16px 20px; }
-      .hero { padding: 108px 20px 80px; }
-      .hero h1 { font-size: 48px; letter-spacing: -1.4px; }
-      .hero p { font-size: 15.5px; }
+      .brand-grid, .field-grid { grid-template-columns: 1fr; }
+      .nav-inner { padding: 14px 20px; }
+      .hero { padding: 118px 20px 64px; }
+      .hero h1 { font-size: 38px; }
       .section { padding: 56px 20px; }
-      .section-title { font-size: 36px; }
+      .section-title { font-size: 28px; }
       .composer-pane, .timeline-pane, .output-head, .output-scroll { padding: 18px; }
     }
   </style>
 </head>
 <body>
-  <!-- Fixed Full-App 3D Neon Tubes Canvas + Aurora Fallback -->
-  <div class="tubes-backdrop" id="tubes-backdrop" aria-hidden="true">
-    <canvas id="tubes-canvas" class="tubes-canvas"></canvas>
-  </div>
-  <div class="tubes-scrim" aria-hidden="true"></div>
+  <!-- Persistent Header -->
+  <header class="nav-shell">
+    <nav class="nav-inner">
+      <a href="#top" class="brand-link" aria-label="KRICHVORA home">
+        <img src="/brand/krichvora-mark-dark.svg" alt="" width="30" height="30" />
+        <span class="wordmark-text">KRICHVORA</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#studio">Workforce Studio</a></li>
+        <li><a href="#agents">Capabilities</a></li>
+        <li><a href="#evaluations">Evaluations</a></li>
+        <li><a href="#brand">Brand System</a></li>
+      </ul>
+      <div class="nav-cta-wrap">
+        <a href="#studio" class="btn btn-primary btn-sm">Open Studio</a>
+      </div>
+    </nav>
+  </header>
 
-  <div class="app-layer">
-    <!-- Persistent Dark Glass Navigation Bar -->
-    <header class="nav-shell" id="nav-shell">
-      <nav class="nav-inner">
-        <a href="#" class="brand">LangGraph<sup>®</sup></a>
-        <ul class="nav-links">
-          <li><a href="#studio">Live Studio</a></li>
-          <li><a href="#agents">Architecture</a></li>
-          <li><a href="#evaluations">Evaluations</a></li>
-          <li><a href="#memory">Memory</a></li>
-        </ul>
-        <div class="nav-cta-wrap">
-          <button type="button" class="pill-btn pill-btn-xs pill-btn-glass" onclick="window.__randomizeTubes && window.__randomizeTubes()" title="Randomize 3D neon tube colors">
-            <span class="swatches" id="nav-swatches">
-              <span class="swatch-dot" style="background:#f967fb"></span>
-              <span class="swatch-dot" style="background:#53bc28"></span>
-              <span class="swatch-dot" style="background:#6958d5"></span>
-            </span>
-          </button>
-          <a href="#studio" class="pill-btn pill-btn-sm">Launch Studio</a>
-        </div>
-      </nav>
-    </header>
+  <!-- Hero Section -->
+  <section class="hero" id="top">
+    <!-- Subtle Geometric Violet Orbital Motif (no star element, no excessive glow) -->
+    <svg class="hero-orbit" viewBox="0 0 920 420" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <ellipse cx="460" cy="210" rx="430" ry="138" stroke="rgba(203,213,225,0.16)" stroke-width="1"/>
+      <ellipse cx="460" cy="210" rx="330" ry="104" stroke="#8b5cf6" stroke-opacity="0.48" stroke-width="1.4"/>
+      <ellipse cx="460" cy="210" rx="220" ry="68" stroke="rgba(167,139,250,0.28)" stroke-width="1"/>
+    </svg>
 
-    <!-- Full-Screen 3D Neon Tubes Hero -->
-    <section class="hero" id="top">
-      <div class="hero-content">
-        <div class="hero-status fade-rise delay-0" id="status-badges">
-          <span class="status-pill"><span class="dot pulse"></span> Initializing runtime…</span>
-        </div>
-        <h1 class="fade-rise delay-0">
-          Orchestrate <em>autonomous</em> agent teams in 3D space
-        </h1>
-        <p class="fade-rise delay-200">
-          Move your cursor anywhere to steer the neon tubes—click empty space to shift the entire app spectrum.
-          Watch specialized AI teams plan, delegate, verify facts, and pause for approval live.
+    <div class="hero-inner">
+      <div>
+        <div class="eyebrow">AI Workforce Platform</div>
+        <h1>Turn complex work into <span class="muted-accent">coordinated intelligent execution.</span></h1>
+        <p class="hero-sub">
+          KRICHVORA coordinates intelligent agents, models, business context, and authorized tools
+          to help professionals and businesses complete real work—with verification, human oversight,
+          and traceable execution.
         </p>
-        <div class="hero-actions fade-rise delay-400">
-          <a href="#studio" class="pill-btn pill-btn-hero">Open the live studio</a>
-          <button type="button" class="pill-btn pill-btn-hero pill-btn-glass" style="padding:17px 28px;font-size:14.5px;" onclick="window.__randomizeTubes && window.__randomizeTubes()">
-            <span class="swatches" id="hero-swatches">
-              <span class="swatch-dot" style="background:#f967fb"></span>
-              <span class="swatch-dot" style="background:#53bc28"></span>
-              <span class="swatch-dot" style="background:#6958d5"></span>
-            </span>
-            <span>Shift Spectrum</span>
-          </button>
+        <div class="hero-actions">
+          <a href="#studio" class="btn btn-primary btn-lg">Open Workforce Studio</a>
+          <a href="#agents" class="btn btn-outline btn-lg">Explore Capabilities</a>
         </div>
-      </div>
-      <div class="hero-hint">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/>
-          <path d="M13 13l6 6"/>
-        </svg>
-        <span>Click anywhere to randomize</span>
-      </div>
-    </section>
-
-    <!-- Live Multi-Agent Studio Workbench -->
-    <section class="section" id="studio">
-      <div class="section-header">
-        <div>
-          <div class="eyebrow">Multi-Agent Command Center</div>
-          <h2 class="section-title">Live streaming orchestration</h2>
-        </div>
-        <p class="section-sub">
-          Select any team to watch handoffs, tool calls, memory updates, and human approvals stream side by side over the live 3D canvas.
-        </p>
-      </div>
-
-      <div class="team-rail" id="team-rail"></div>
-      <div class="stepper" id="stepper"></div>
-
-      <div class="workbench">
-        <div class="wb-left">
-          <div class="composer-pane">
-            <div class="composer-head">
-              <h3 class="composer-title" id="wf-title">Music Store Support Team</h3>
-              <span class="status-pill" id="stream-badge"><span class="dot"></span> Idle</span>
-            </div>
-            <p class="composer-desc" id="wf-desc">Account verification → Memory recall → Supervisor routes to Catalog &amp; Invoice specialists → Memory update.</p>
-            <div class="presets" id="preset-chips"></div>
-
-            <div id="input-standard">
-              <label class="field-label" for="wf-prompt">Task or Message</label>
-              <textarea id="wf-prompt" placeholder="Describe what the team should do..."></textarea>
-            </div>
-
-            <div id="input-email" style="display:none;">
-              <div class="field-grid">
-                <div>
-                  <label class="field-label" for="em-author">Sender</label>
-                  <input id="em-author" value="alice@company.com" />
-                </div>
-                <div>
-                  <label class="field-label" for="em-subject">Subject</label>
-                  <input id="em-subject" value="Can we meet tomorrow at 2 PM?" />
-                </div>
-              </div>
-              <label class="field-label" for="em-body">Email Thread</label>
-              <textarea id="em-body">Hi, are you free tomorrow at 2 PM for a 30-minute API review?</textarea>
-            </div>
-
-            <div class="composer-actions">
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <button class="pill-btn pill-btn-sm" id="run-btn" onclick="startWorkflow()">Run Flow</button>
-                <button class="pill-btn pill-btn-xs pill-btn-glass" onclick="clearStudio()">Reset</button>
-              </div>
-              <span class="kbd-hint">Ctrl / ⌘ + Enter</span>
-            </div>
-          </div>
-
-          <div class="timeline-pane">
-            <div class="pane-subhead">
-              <span class="lbl">Activity Timeline</span>
-              <span class="status-pill" id="step-counter" style="padding:3px 10px;font-size:11px;">0 steps</span>
-            </div>
-            <div class="timeline empty" id="timeline">
-              <div class="timeline-empty">
-                Every node transition, sub-agent handoff, tool call, and memory write streams here in real time.
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="wb-right">
-          <div class="output-head">
-            <div class="output-head-left">
-              <h4>Response</h4>
-              <span class="status-pill" id="timer-pill" style="display:none;padding:3px 10px;font-size:11px;"></span>
-            </div>
-            <div class="output-tools">
-              <button class="pill-btn pill-btn-xs pill-btn-glass" id="toggle-raw-btn" onclick="toggleRaw()">Raw</button>
-              <button class="pill-btn pill-btn-xs pill-btn-glass" id="copy-btn" onclick="copyOutput()">Copy</button>
-            </div>
-          </div>
-
-          <div class="output-scroll">
-            <div class="hitl-panel" id="hitl-panel">
-              <div class="hitl-title">Paused — Human Approval Required</div>
-              <div class="hitl-prompt" id="hitl-prompt"></div>
-              <label class="field-label" for="hitl-input">Your reply or edited payload</label>
-              <textarea id="hitl-input" placeholder="Provide your response, edited content, or rejection note..."></textarea>
-              <div class="hitl-btns" id="hitl-btns"></div>
-            </div>
-
-            <div class="output-body" id="output-body">
-              <div class="output-empty">
-                <h5>Ready when you are</h5>
-                <div class="guide-steps">
-                  <span>1. Select a team</span>
-                  <span>2. Choose a scenario</span>
-                  <span>3. Watch live handoffs</span>
-                </div>
-              </div>
-            </div>
-            <pre class="raw-pre" id="output-raw" style="display:none;"></pre>
-          </div>
-
-          <div class="wb-footer">
-            <div class="threads-bar" id="threads-bar">
-              <span class="session-meta">No runs in this session yet.</span>
-            </div>
-            <span class="session-meta" id="thread-label">new session</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Numbered Architectural Registry -->
-    <section class="section" id="agents">
-      <div class="section-header">
-        <div>
-          <div class="eyebrow">Architecture Registry</div>
-          <h2 class="section-title">Ten orchestrated graphs</h2>
-        </div>
-        <p class="section-sub">
-          Every workflow registered in <code>langgraph.json</code> and ready for both this live web studio and <code>langgraph dev</code>.
-        </p>
-      </div>
-      <div class="index-grid" id="graph-list"></div>
-    </section>
-
-    <!-- Search, Evaluations & Cross-Agent Memory -->
-    <section class="section" id="evaluations">
-      <div class="section-header">
-        <div>
-          <div class="eyebrow">Quality Assurance &amp; Retrieval</div>
-          <h2 class="section-title">Search, evaluations &amp; memory</h2>
-        </div>
-        <p class="section-sub">
-          Live accuracy metrics from <code>eval_results.json</code>, zero-key web retrieval, and persistent memory across threads.
-        </p>
-      </div>
-
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">Evaluation Accuracy</div>
-          <div class="kpi-value" id="kpi-score">—</div>
-          <div class="kpi-sub" id="kpi-mode">Loading latest results…</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Checks Passed</div>
-          <div class="kpi-value" id="kpi-passed">—</div>
-          <div class="kpi-sub">Email triage &amp; grounded RAG</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Active Engine</div>
-          <div class="kpi-value" id="kpi-model" style="font-size:32px;">—</div>
-          <div class="kpi-sub" id="kpi-search">Zero-key search ready</div>
+        <div class="hero-meta" id="status-badges">
+          <span class="badge"><span class="dot pulse"></span> Checking active runtime…</span>
         </div>
       </div>
 
-      <div class="aux-grid">
-        <article class="panel">
-          <div class="eyebrow">Zero-Key Retrieval</div>
-          <h3>Free Web Search</h3>
-          <p>DuckDuckGo HTML, Instant Answer API, docs fallback, and Wikipedia—no API key required.</p>
-          <div class="search-row">
-            <input id="search-q" value="LangGraph multi-agent workflows" placeholder="Search the web..." />
-            <button class="pill-btn pill-btn-sm" onclick="runQuickSearch()">Search</button>
-          </div>
-          <div class="result-list" id="search-results">
-            <div class="result-card">
-              <p style="margin-bottom:8px;">Try a quick search across free web &amp; documentation sources:</p>
-              <div class="presets" style="margin-bottom:0;">
-                <button class="preset-chip" onclick="document.getElementById('search-q').value='LangGraph multi-agent workflows';runQuickSearch()">LangGraph workflows</button>
-                <button class="preset-chip" onclick="document.getElementById('search-q').value='Deep Agents harness';runQuickSearch()">Deep Agents</button>
-                <button class="preset-chip" onclick="document.getElementById('search-q').value='Self-Corrective RAG';runQuickSearch()">Corrective RAG</button>
-              </div>
-            </div>
-          </div>
-        </article>
-
-        <article class="panel">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+      <aside class="hero-panel" aria-label="Platform principles">
+        <div class="hero-panel-head">
+          <span class="hero-panel-title">Operating Principles</span>
+          <span class="badge violet">Phase 1 Foundation</span>
+        </div>
+        <div class="pillar-list">
+          <div class="pillar-item">
+            <span class="pillar-num">01</span>
             <div>
-              <div class="eyebrow">Automated Pipeline</div>
-              <h3>Experiment Evaluations</h3>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="pill-btn pill-btn-xs pill-btn-glass" onclick="runEval(true)">Dry-Run</button>
-              <button class="pill-btn pill-btn-xs" onclick="runEval(false)">Run Live</button>
+              <strong>Coordinated Execution</strong>
+              <span>Specialized agents collaborate through explicit routing instead of isolated one-off replies.</span>
             </div>
           </div>
-          <p>Verify graph wiring offline or score live responses with your active free model.</p>
-          <div class="result-list" id="eval-results"></div>
-        </article>
-      </div>
-
-      <article class="panel" id="memory" style="margin-top:20px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-          <div>
-            <div class="eyebrow">Persistent Cross-Thread Store</div>
-            <h3>Saved Multi-Agent Memory</h3>
-            <p>Human-readable memories recalled by Email Triage, Music Store, and Deep Agent runs.</p>
+          <div class="pillar-item">
+            <span class="pillar-num">02</span>
+            <div>
+              <strong>Verified Outputs</strong>
+              <span>Retrieval grading and grounding checks help catch unsupported claims before delivery.</span>
+            </div>
           </div>
-          <div style="display:flex;gap:8px;">
-            <button class="pill-btn pill-btn-xs pill-btn-glass" onclick="loadMemory()">Refresh</button>
-            <button class="pill-btn pill-btn-xs pill-btn-glass" onclick="toggleMemRaw()">JSON</button>
+          <div class="pillar-item">
+            <span class="pillar-num">03</span>
+            <div>
+              <strong>Human Oversight</strong>
+              <span>Sensitive actions and clarifications pause for explicit review, edits, or approval.</span>
+            </div>
+          </div>
+          <div class="pillar-item">
+            <span class="pillar-num">04</span>
+            <div>
+              <strong>Visible &amp; Measurable</strong>
+              <span>Every handoff, tool call, memory update, and evaluation score is surfaced transparently.</span>
+            </div>
           </div>
         </div>
-        <div class="memory-grid" id="mem-cards"></div>
-        <pre class="raw-pre" id="mem-raw" style="display:none;max-height:220px;overflow:auto;"></pre>
-      </article>
-    </section>
+      </aside>
+    </div>
+  </section>
 
-    <footer>
-      <strong>LangGraph®</strong> Multi-Agent 3D Studio · Free AI Models · Zero-Key Search · Tubes Cursor inspired by Kevin Levron
-    </footer>
-  </div>
+  <!-- Live Workforce Studio -->
+  <section class="section" id="studio">
+    <div class="section-header">
+      <div>
+        <div class="eyebrow">Workforce Studio</div>
+        <h2 class="section-title">Execute and inspect coordinated work</h2>
+      </div>
+      <p class="section-sub">
+        Select an operational workflow to stream routing decisions, tool calls, memory updates, and human approval checkpoints in real time.
+      </p>
+    </div>
+
+    <div class="team-rail" id="team-rail"></div>
+    <div class="stepper" id="stepper"></div>
+
+    <div class="workbench">
+      <div class="wb-left">
+        <div class="composer-pane">
+          <div class="composer-head">
+            <h3 class="composer-title" id="wf-title">Customer Operations</h3>
+            <span class="badge" id="stream-badge"><span class="dot"></span> Idle</span>
+          </div>
+          <p class="composer-desc" id="wf-desc">Verifies account identity → Recalls customer history → Coordinates catalog and billing specialists → Updates profile memory.</p>
+          <div class="presets" id="preset-chips"></div>
+
+          <div id="input-standard">
+            <label class="field-label" for="wf-prompt">Work Objective</label>
+            <textarea id="wf-prompt" placeholder="Describe the task you want KRICHVORA to coordinate..."></textarea>
+          </div>
+
+          <div id="input-email" style="display:none;">
+            <div class="field-grid">
+              <div>
+                <label class="field-label" for="em-author">Sender</label>
+                <input id="em-author" value="alice@company.com" />
+              </div>
+              <div>
+                <label class="field-label" for="em-subject">Subject</label>
+                <input id="em-subject" value="Can we meet tomorrow at 2 PM?" />
+              </div>
+            </div>
+            <label class="field-label" for="em-body">Message Thread</label>
+            <textarea id="em-body">Hi, are you free tomorrow at 2 PM for a 30-minute API review?</textarea>
+          </div>
+
+          <div class="composer-actions">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button class="btn btn-accent btn-sm" id="run-btn" onclick="startWorkflow()">Run Workflow</button>
+              <button class="btn btn-outline btn-sm" onclick="clearStudio()">Reset</button>
+            </div>
+            <span class="kbd-hint">Ctrl / ⌘ + Enter</span>
+          </div>
+        </div>
+
+        <div class="timeline-pane">
+          <div class="pane-subhead">
+            <span class="lbl">Execution Trace</span>
+            <span class="badge" id="step-counter" style="padding:3px 9px;font-size:11px;">0 steps</span>
+          </div>
+          <div class="timeline empty" id="timeline">
+            <div class="timeline-empty">
+              Routing decisions, specialist handoffs, tool calls, and memory updates appear here as the workflow runs.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="wb-right">
+        <div class="output-head">
+          <div class="output-head-left">
+            <h4>Deliverable</h4>
+            <span class="badge" id="timer-pill" style="display:none;padding:3px 9px;font-size:11px;"></span>
+          </div>
+          <div class="output-tools">
+            <button class="btn btn-outline btn-sm" id="toggle-raw-btn" onclick="toggleRaw()">Raw</button>
+            <button class="btn btn-outline btn-sm" id="copy-btn" onclick="copyOutput()">Copy</button>
+          </div>
+        </div>
+
+        <div class="output-scroll">
+          <div class="hitl-panel" id="hitl-panel">
+            <div class="hitl-title">Paused — Human Review Required</div>
+            <div class="hitl-prompt" id="hitl-prompt"></div>
+            <label class="field-label" for="hitl-input">Response or edited action payload</label>
+            <textarea id="hitl-input" placeholder="Provide your decision note, clarification, or edited payload..."></textarea>
+            <div class="hitl-btns" id="hitl-btns"></div>
+          </div>
+
+          <div class="output-body" id="output-body">
+            <div class="output-empty">
+              <h5>Ready to execute</h5>
+              <div class="guide-steps">
+                <span>1. Select a module</span>
+                <span>2. Set an objective</span>
+                <span>3. Inspect &amp; approve</span>
+              </div>
+            </div>
+          </div>
+          <pre class="raw-pre" id="output-raw" style="display:none;"></pre>
+        </div>
+
+        <div class="wb-footer">
+          <div class="threads-bar" id="threads-bar">
+            <span class="session-meta">No runs in this session yet.</span>
+          </div>
+          <span class="session-meta" id="thread-label">new session</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Capabilities Registry -->
+  <section class="section" id="agents">
+    <div class="section-header">
+      <div>
+        <div class="eyebrow">Workflow Registry</div>
+        <h2 class="section-title">Ten registered execution graphs</h2>
+      </div>
+      <p class="section-sub">
+        All workflows are registered in <code>langgraph.json</code> and available through both this workspace and LangGraph Studio.
+      </p>
+    </div>
+    <div class="index-grid" id="graph-list"></div>
+  </section>
+
+  <!-- Evaluations, Retrieval & Memory -->
+  <section class="section" id="evaluations">
+    <div class="section-header">
+      <div>
+        <div class="eyebrow">Governance &amp; Quality</div>
+        <h2 class="section-title">Evaluations, retrieval &amp; memory</h2>
+      </div>
+      <p class="section-sub">
+        Automated checks written to <code>eval_results.json</code>, external web retrieval, and persistent context recalled across sessions.
+      </p>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Evaluation Score</div>
+        <div class="kpi-value" id="kpi-score">—</div>
+        <div class="kpi-sub" id="kpi-mode">Loading latest results…</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Checks Passed</div>
+        <div class="kpi-value" id="kpi-passed">—</div>
+        <div class="kpi-sub">Inbox triage &amp; grounded Q&amp;A</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Active Model</div>
+        <div class="kpi-value" id="kpi-model" style="font-size:26px;">—</div>
+        <div class="kpi-sub" id="kpi-search">Web retrieval ready</div>
+      </div>
+    </div>
+
+    <div class="aux-grid">
+      <article class="panel">
+        <div class="eyebrow">External Retrieval</div>
+        <h3>Web Search</h3>
+        <p>Uses DuckDuckGo, Instant Answer, documentation fallback, and Wikipedia (upgrades to Tavily when configured).</p>
+        <div class="search-row">
+          <input id="search-q" value="LangGraph multi-agent workflows" placeholder="Search external sources..." />
+          <button class="btn btn-primary btn-sm" onclick="runQuickSearch()">Search</button>
+        </div>
+        <div class="result-list" id="search-results">
+          <div class="result-card">
+            <p style="margin-bottom:8px;">Quick queries:</p>
+            <div class="presets" style="margin-bottom:0;">
+              <button class="preset-chip" onclick="document.getElementById('search-q').value='LangGraph multi-agent workflows';runQuickSearch()">Multi-agent orchestration</button>
+              <button class="preset-chip" onclick="document.getElementById('search-q').value='Deep Agents harness';runQuickSearch()">Agent harness</button>
+              <button class="preset-chip" onclick="document.getElementById('search-q').value='Self-Corrective RAG';runQuickSearch()">Grounded RAG</button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div class="eyebrow">Automated Checks</div>
+            <h3>Evaluation Suite</h3>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" onclick="runEval(true)">Dry-Run</button>
+            <button class="btn btn-primary btn-sm" onclick="runEval(false)">Run Live</button>
+          </div>
+        </div>
+        <p>Verify workflow wiring offline or score live outputs with the active model.</p>
+        <div class="result-list" id="eval-results"></div>
+      </article>
+    </div>
+
+    <article class="panel" id="memory" style="margin-top:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div>
+          <div class="eyebrow">Context Store</div>
+          <h3>Persistent Memory</h3>
+          <p>Context retained across runs by Executive Inbox, Customer Operations, and Strategy &amp; Content.</p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-outline btn-sm" onclick="loadMemory()">Refresh</button>
+          <button class="btn btn-outline btn-sm" onclick="toggleMemRaw()">JSON</button>
+        </div>
+      </div>
+      <div class="memory-grid" id="mem-cards"></div>
+      <pre class="raw-pre" id="mem-raw" style="display:none;max-height:220px;overflow:auto;"></pre>
+    </article>
+  </section>
+
+  <!-- Phase 1 Brand System Preview -->
+  <section class="section" id="brand">
+    <div class="section-header">
+      <div>
+        <div class="eyebrow">Phase 1 Identity System</div>
+        <h2 class="section-title">KRICHVORA brand assets</h2>
+      </div>
+      <p class="section-sub">
+        Geometric K symbol, metallic silver wordmark, and selective violet orbital accent. Formal trademark &amp; legal clearance remains pending prior to commercial launch.
+      </p>
+    </div>
+    <div class="brand-grid">
+      <div class="brand-card">
+        <div class="brand-preview dark"><img src="/brand/krichvora-wordmark.svg" alt="KRICHVORA wordmark" /></div>
+        <div><strong>Primary Wordmark</strong><span>Dark surfaces · <a href="/brand/krichvora-wordmark.svg" target="_blank" style="color:var(--violet-text);">SVG</a></span></div>
+      </div>
+      <div class="brand-card">
+        <div class="brand-preview dark"><img src="/brand/krichvora-mark-dark.svg" alt="KRICHVORA dark mark" /></div>
+        <div><strong>Symbol — Dark</strong><span>App icon &amp; favicon · <a href="/brand/krichvora-mark-dark.svg" target="_blank" style="color:var(--violet-text);">SVG</a></span></div>
+      </div>
+      <div class="brand-card">
+        <div class="brand-preview light"><img src="/brand/krichvora-mark-light.svg" alt="KRICHVORA light mark" /></div>
+        <div><strong>Symbol — Light</strong><span>Docs &amp; decks · <a href="/brand/krichvora-mark-light.svg" target="_blank" style="color:var(--violet-text);">SVG</a></span></div>
+      </div>
+      <div class="brand-card">
+        <div class="brand-preview light"><img src="/brand/krichvora-mark-mono.svg" alt="KRICHVORA monochrome mark" /></div>
+        <div><strong>Monochrome Mark</strong><span>Single-color use · <a href="/brand/krichvora-mark-mono.svg" target="_blank" style="color:var(--violet-text);">SVG</a></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-inner">
+      <div>
+        <a href="#top" class="brand-link" style="margin-bottom:8px;">
+          <img src="/brand/krichvora-mark-dark.svg" alt="" width="24" height="24" />
+          <span class="wordmark-text" style="font-size:14px;">KRICHVORA</span>
+        </a>
+        <div class="footer-note">
+          AI Workforce Platform — Turn complex work into coordinated intelligent execution.
+          KRICHVORA is the selected working product name; formal trademark and legal clearance remain pending before commercial release.
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="/brand/brand-tokens.json" target="_blank">Design Tokens</a>
+        <a href="/brand/krichvora-wordmark.svg" target="_blank">Wordmark SVG</a>
+        <a href="/api/health" target="_blank">API Health</a>
+        <a href="/api/status" target="_blank">Runtime Status</a>
+      </div>
+    </div>
+  </footer>
 
   <script>
     let WORKFLOWS = {};
@@ -927,41 +883,35 @@ INDEX_HTML = r"""<!doctype html>
 
     const PRESETS = {
       music_store: [
-        { label: 'Verified #1 (Full Team)', text: 'Hi, my customer ID is 1. Show my most recent invoice and recommend rock albums by AC/DC. I love classic rock.' },
-        { label: 'Trigger HITL Gate', text: 'I want to check my past invoices and get jazz recommendations.' },
-        { label: 'Queen Catalog', text: 'Customer email is luisg@embraer.com.br. What albums do you have by Queen?' },
+        { label: 'Verified Account #1', text: 'Hi, my customer ID is 1. Show my most recent invoice and recommend rock albums by AC/DC. I love classic rock.' },
+        { label: 'Account Verification Review', text: 'I want to check my past invoices and get jazz recommendations.' },
+        { label: 'Catalog Lookup (Queen)', text: 'Customer email is luisg@embraer.com.br. What albums do you have by Queen?' },
       ],
       research: [
-        { label: 'LangGraph Report', text: 'Research what LangGraph is used for, its core components, and multi-agent patterns. Write a concise structured report with sources.' },
-        { label: 'Trigger Clarifier HITL', text: 'Compare AI agent frameworks.' },
+        { label: 'Architecture Brief', text: 'Research what LangGraph is used for, its core components, and multi-agent patterns. Write a concise structured report with sources.' },
+        { label: 'Clarification Review', text: 'Compare AI agent frameworks.' },
       ],
       deep_agent: [
-        { label: 'LinkedIn Skill + HITL', text: 'Use the linkedin-post skill to write a sharp LinkedIn post about why context engineering beats giant prompts in AI agents. Save it to /final_report.md.' },
-        { label: 'Twitter/X Thread', text: 'Use the twitter-post skill to draft a 4-tweet thread explaining multi-agent supervisor architectures.' },
+        { label: 'LinkedIn Post + Approval', text: 'Use the linkedin-post skill to write a sharp LinkedIn post about why context engineering beats giant prompts in AI agents. Save it to /final_report.md.' },
+        { label: 'Executive Thread', text: 'Use the twitter-post skill to draft a 4-tweet thread explaining multi-agent supervisor architectures.' },
       ],
       email: [
-        { label: 'Meeting (Respond)', author: 'alice@company.com', subject: 'Can we meet tomorrow at 2 PM?', body: 'Hi, are you free tomorrow at 2 PM for a 30-minute API review?' },
-        { label: 'HR Notice (HITL)', author: 'hr@company.com', subject: 'Reminder: Benefits enrollment closes Friday', body: 'FYI, please review your benefits portal before Friday 5 PM.' },
-        { label: 'Promo (Ignore)', author: 'deals@promo.example', subject: '50% OFF limited flash sale!', body: 'Click now for huge discounts.' },
+        { label: 'Meeting Request (Respond)', author: 'alice@company.com', subject: 'Can we meet tomorrow at 2 PM?', body: 'Hi, are you free tomorrow at 2 PM for a 30-minute API review?' },
+        { label: 'HR Notice (Review)', author: 'hr@company.com', subject: 'Reminder: Benefits enrollment closes Friday', body: 'FYI, please review your benefits portal before Friday 5 PM.' },
+        { label: 'Promotional (Ignore)', author: 'deals@promo.example', subject: '50% OFF limited flash sale!', body: 'Click now for huge discounts.' },
       ],
       rag: [
-        { label: 'LangGraph Overview', text: 'What is LangGraph used for?' },
-        { label: 'Deep Agents', text: 'What features does Deep Agents provide?' },
+        { label: 'Orchestration Overview', text: 'What is LangGraph used for?' },
+        { label: 'Harness Capabilities', text: 'What features does Deep Agents provide?' },
       ],
       assistant: [
-        { label: 'Tokyo + Sci-Fi', text: 'What is the weather in Tokyo (35.6762, 139.6503) and recommend a sci-fi movie for Alice?' },
-        { label: 'London + Comedy', text: 'Check London weather (51.5074, -0.1278) and suggest a comedy for Bob.' },
+        { label: 'Tokyo Weather + Picks', text: 'What is the weather in Tokyo (35.6762, 139.6503) and recommend a sci-fi movie for Alice?' },
+        { label: 'London Weather + Picks', text: 'Check London weather (51.5074, -0.1278) and suggest a comedy for Bob.' },
       ],
     };
 
     const esc = (s) => String(s ?? '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-    const syncNavScroll = () => {
-      document.getElementById('nav-shell').classList.toggle('scrolled', window.scrollY > 40);
-    };
-    window.addEventListener('scroll', syncNavScroll, { passive: true });
-    syncNavScroll();
 
     document.addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -1023,12 +973,12 @@ INDEX_HTML = r"""<!doctype html>
       const prov = r.provider || {};
       const cls = prov.provider === 'unconfigured' ? 'warn' : 'ok';
       document.getElementById('status-badges').innerHTML =
-        `<span class="status-pill ${cls}"><span class="dot pulse"></span> ${esc(prov.provider)} · ${esc(prov.model)}</span>` +
-        `<span class="status-pill ok">${esc(prov.search_backend)}</span>` +
-        `<span class="status-pill">10 Graphs · Live SSE + HITL</span>`;
+        `<span class="badge ${cls}"><span class="dot pulse"></span> Active model · ${esc(prov.model)}</span>` +
+        `<span class="badge">Retrieval · ${esc(prov.search_backend)}</span>` +
+        `<span class="badge violet">10 Workflows · Human Oversight</span>`;
 
       document.getElementById('kpi-model').textContent = prov.model || prov.provider || '—';
-      document.getElementById('kpi-search').textContent = prov.search_backend || 'Zero-key search';
+      document.getElementById('kpi-search').textContent = prov.search_backend || 'Web retrieval ready';
 
       document.getElementById('team-rail').innerHTML = Object.entries(WORKFLOWS).map(([key, meta]) => `
         <button class="rail-item ${key === activeWf ? 'active' : ''}" data-wf="${esc(key)}" onclick="selectWorkflow('${esc(key)}')">
@@ -1045,8 +995,8 @@ INDEX_HTML = r"""<!doctype html>
           const num = String(i + 1).padStart(2, '0');
           const wf = GRAPH_TO_WF[name];
           const action = wf
-            ? `<button class="index-action" onclick="jumpToWorkflow('${wf}')">Launch →</button>`
-            : `<span style="font-size:11px;color:var(--text-subtle);">Studio</span>`;
+            ? `<button class="btn btn-outline btn-sm" onclick="jumpToWorkflow('${wf}')">Launch</button>`
+            : `<span style="font-size:11.5px;color:var(--text-muted);">Sub-workflow</span>`;
           return `
             <div class="index-row">
               <div class="index-num">${num}</div>
@@ -1118,7 +1068,7 @@ INDEX_HTML = r"""<!doctype html>
 
     function setBadge(label, cls = '', pulse = false) {
       const b = document.getElementById('stream-badge');
-      b.className = `status-pill ${cls}`.trim();
+      b.className = `badge ${cls}`.trim();
       b.innerHTML = `<span class="dot ${pulse ? 'pulse' : ''}"></span> ${esc(label)}`;
     }
 
@@ -1127,7 +1077,7 @@ INDEX_HTML = r"""<!doctype html>
       const body = document.getElementById('output-body');
       const raw = document.getElementById('output-raw');
       if (!rawOutputText) {
-        body.innerHTML = `<div class="output-empty"><h5>Ready when you are</h5><div class="guide-steps"><span>1. Select a team</span><span>2. Choose a scenario</span><span>3. Watch live handoffs</span></div></div>`;
+        body.innerHTML = `<div class="output-empty"><h5>Ready to execute</h5><div class="guide-steps"><span>1. Select a module</span><span>2. Set an objective</span><span>3. Inspect &amp; approve</span></div></div>`;
         raw.textContent = '';
         return;
       }
@@ -1152,7 +1102,7 @@ INDEX_HTML = r"""<!doctype html>
       setBadge('Idle');
       const tl = document.getElementById('timeline');
       tl.classList.add('empty');
-      tl.innerHTML = '<div class="timeline-empty">Every node transition, sub-agent handoff, tool call, and memory write streams here in real time.</div>';
+      tl.innerHTML = '<div class="timeline-empty">Routing decisions, specialist handoffs, tool calls, and memory updates appear here as the workflow runs.</div>';
       setOutput('');
       renderStepper(activeWf);
       hideHitl();
@@ -1187,22 +1137,22 @@ INDEX_HTML = r"""<!doctype html>
 
     function showHitl(intr) {
       pendingInterrupt = intr;
-      document.getElementById('hitl-prompt').textContent = intr.prompt || 'Approval required to continue.';
+      document.getElementById('hitl-prompt').textContent = intr.prompt || 'Review required to continue.';
       const input = document.getElementById('hitl-input');
       input.value = (intr.action_requests && intr.action_requests[0] && intr.action_requests[0].args)
         ? JSON.stringify(intr.action_requests[0].args, null, 2)
         : '';
       const btns = document.getElementById('hitl-btns');
       btns.innerHTML = intr.hitl_mode === 'decision'
-        ? `<button class="pill-btn pill-btn-xs" onclick="resumeHitl('approve')">Approve</button>
-           <button class="pill-btn pill-btn-xs pill-btn-glass" onclick="resumeHitl('edit')">Edit &amp; Execute</button>
-           <button class="pill-btn pill-btn-xs pill-btn-danger" onclick="resumeHitl('reject')">Reject</button>`
-        : `<button class="pill-btn pill-btn-xs" onclick="resumeHitl('reply')">Send Reply &amp; Continue</button>
-           <button class="pill-btn pill-btn-xs pill-btn-glass" onclick="resumeHitl('skip')">Skip / Close</button>`;
+        ? `<button class="btn btn-primary btn-sm" onclick="resumeHitl('approve')">Approve</button>
+           <button class="btn btn-outline btn-sm" onclick="resumeHitl('edit')">Edit &amp; Execute</button>
+           <button class="btn btn-danger" onclick="resumeHitl('reject')">Reject</button>`
+        : `<button class="btn btn-primary btn-sm" onclick="resumeHitl('reply')">Send Reply &amp; Continue</button>
+           <button class="btn btn-outline btn-sm" onclick="resumeHitl('skip')">Skip / Close</button>`;
       document.getElementById('hitl-panel').classList.add('visible');
       isRunning = false;
       document.getElementById('run-btn').disabled = false;
-      setBadge('Awaiting Approval', 'warn', true);
+      setBadge('Awaiting Review', 'warn', true);
     }
 
     function hideHitl() {
@@ -1213,7 +1163,7 @@ INDEX_HTML = r"""<!doctype html>
     async function consumeSSE(url, payload) {
       isRunning = true;
       document.getElementById('run-btn').disabled = true;
-      setBadge('Streaming…', 'info', true);
+      setBadge('Running…', 'violet', true);
       try {
         const resp = await fetch(url, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1259,7 +1209,7 @@ INDEX_HTML = r"""<!doctype html>
           stepCount = 0;
           const tl = document.getElementById('timeline');
           tl.innerHTML = ''; tl.classList.remove('empty');
-          setOutput('Agents are collaborating…');
+          setOutput('Coordinating agents…');
           document.getElementById('timer-pill').style.display = 'none';
           hideHitl();
         }
@@ -1277,7 +1227,7 @@ INDEX_HTML = r"""<!doctype html>
         tp.style.display = 'inline-flex';
         tp.textContent = `${(data.total_ms / 1000).toFixed(1)}s`;
         if (data.final_output) setOutput(data.final_output);
-        if (data.status === 'interrupted') setBadge('Awaiting Approval', 'warn', true);
+        if (data.status === 'interrupted') setBadge('Awaiting Review', 'warn', true);
         else setBadge('Completed', 'ok');
       }
     }
@@ -1379,14 +1329,14 @@ INDEX_HTML = r"""<!doctype html>
         const ok = row.score === 1;
         const badgeCls = row.score === null ? '' : (ok ? 'ok' : 'warn');
         const badgeTxt = row.score === null ? 'Ready' : `${Math.round(row.score * 100)}%`;
-        const detail = row.actual ? `${row.expected} → ${row.actual}` : (row.grounded ? 'Grounded verified' : 'Graph compiled');
+        const detail = row.actual ? `${row.expected} → ${row.actual}` : (row.grounded ? 'Grounding verified' : 'Graph compiled');
         return `
           <div class="eval-row">
             <div>
               <strong>${esc(row.id)} · ${esc(row.suite)}</strong>
               <div class="ev-sub">${esc(detail)}${row.latency_s != null ? ' · ' + row.latency_s + 's' : ''}</div>
             </div>
-            <span class="status-pill ${badgeCls}" style="padding:4px 10px;font-size:11px;">${badgeTxt}</span>
+            <span class="badge ${badgeCls}" style="padding:4px 9px;font-size:11px;">${badgeTxt}</span>
           </div>
         `;
       }).join('');
@@ -1399,7 +1349,7 @@ INDEX_HTML = r"""<!doctype html>
 
     async function runEval(dry) {
       document.getElementById('eval-results').innerHTML =
-        `<div class="result-card"><p>${dry ? 'Checking graph wiring…' : 'Running live Gemini evaluations…'}</p></div>`;
+        `<div class="result-card"><p>${dry ? 'Checking workflow wiring…' : 'Running live evaluations…'}</p></div>`;
       const ev = await fetch('/api/evals', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dry_run: dry }),
@@ -1413,7 +1363,7 @@ INDEX_HTML = r"""<!doctype html>
 
       const emailHtml = (r.email_memories || []).length
         ? r.email_memories.slice().reverse().map(m => `<div class="mem-entry">${esc(m)}</div>`).join('')
-        : '<div class="mem-entry">No email memories yet.</div>';
+        : '<div class="mem-entry">No inbox notes recorded yet.</div>';
 
       const musicHtml = (r.music_profiles || []).length
         ? r.music_profiles.map(p => {
@@ -1421,16 +1371,16 @@ INDEX_HTML = r"""<!doctype html>
             const prefs = Array.isArray(mem.music_preferences) ? mem.music_preferences.join(', ') : JSON.stringify(mem);
             return `<div class="mem-entry"><strong>Customer #${esc(mem.customer_id || p.namespace?.[1] || '?')}</strong><br/>${esc(prefs)}</div>`;
           }).join('')
-        : '<div class="mem-entry">Run Music Store Team to build a customer profile.</div>';
+        : '<div class="mem-entry">Run Customer Operations to store a profile.</div>';
 
       const deepHtml = (r.deep_agent_memories || []).length
         ? r.deep_agent_memories.map(d => `<div class="mem-entry"><strong>${esc(d.key)}</strong><br/>${esc(JSON.stringify(d.value).slice(0, 140))}</div>`).join('')
-        : '<div class="mem-entry">Approve a Deep Agent write to <code>/memories/</code> to store takeaways.</div>';
+        : '<div class="mem-entry">Approve a Strategy &amp; Content write to store notes.</div>';
 
       document.getElementById('mem-cards').innerHTML = `
-        <div class="mem-col"><h4>Email Notes</h4>${emailHtml}</div>
-        <div class="mem-col"><h4>Music Profiles</h4>${musicHtml}</div>
-        <div class="mem-col"><h4>Deep Agent Store</h4>${deepHtml}</div>
+        <div class="mem-col"><h4>Executive Inbox Notes</h4>${emailHtml}</div>
+        <div class="mem-col"><h4>Customer Profiles</h4>${musicHtml}</div>
+        <div class="mem-col"><h4>Strategy Context Store</h4>${deepHtml}</div>
       `;
     }
 
@@ -1443,96 +1393,27 @@ INDEX_HTML = r"""<!doctype html>
     loadLatestEvals();
     loadMemory();
   </script>
-
-  <!-- Full-App Interactive 3D Neon Tubes Engine (threejs-components) -->
-  <script type="module">
-    const randomColors = (count) =>
-      Array.from({ length: count }, () =>
-        "#" + Math.floor(Math.random() * 16777215).toString(16).padStart(6, "0")
-      );
-
-    const hexToRgba = (hex, a) => {
-      const n = parseInt(hex.slice(1), 16);
-      return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-    };
-
-    const syncThemePalette = (tubeColors) => {
-      const root = document.documentElement;
-      root.style.setProperty("--neon-1", tubeColors[0]);
-      root.style.setProperty("--neon-2", tubeColors[1]);
-      root.style.setProperty("--neon-3", tubeColors[2]);
-      root.style.setProperty("--neon-1-soft", hexToRgba(tubeColors[0], 0.24));
-      root.style.setProperty("--neon-2-soft", hexToRgba(tubeColors[1], 0.2));
-      root.style.setProperty("--neon-3-soft", hexToRgba(tubeColors[2], 0.24));
-
-      const markup = tubeColors
-        .map((c) => `<span class="swatch-dot" style="background:${c}"></span>`)
-        .join("");
-      const heroSw = document.getElementById("hero-swatches");
-      const navSw = document.getElementById("nav-swatches");
-      if (heroSw) heroSw.innerHTML = markup;
-      if (navSw) navSw.innerHTML = markup;
-    };
-
-    let tubesApp = null;
-    window.__randomizeTubes = () => {
-      const tubeColors = randomColors(3);
-      const lightColors = randomColors(4);
-      syncThemePalette(tubeColors);
-      if (tubesApp?.tubes) {
-        tubesApp.tubes.setColors(tubeColors);
-        tubesApp.tubes.setLightsColors(lightColors);
-      }
-    };
-
-    // Click anywhere on open canvas / non-interactive background to shift spectrum app-wide
-    document.addEventListener("click", (ev) => {
-      if (ev.target.closest("a, button, input, textarea, select, summary, pre, code, .workbench, .panel, .index-row, .kpi-card, .team-rail, .stepper")) {
-        return;
-      }
-      window.__randomizeTubes();
-    });
-
-    const initTubes = async () => {
-      const canvas = document.getElementById("tubes-canvas");
-      if (!canvas) return;
-      try {
-        const mod = await import(
-          "https://cdn.jsdelivr.net/npm/threejs-components@0.0.19/build/cursors/tubes1.min.js"
-        );
-        const TubesCursor = mod.default;
-        tubesApp = TubesCursor(canvas, {
-          tubes: {
-            colors: ["#f967fb", "#53bc28", "#6958d5"],
-            lights: {
-              intensity: 200,
-              colors: ["#83f36e", "#fe8a2e", "#ff008a", "#60aed5"],
-            },
-          },
-        });
-      } catch (err) {
-        console.warn("TubesCursor CDN unavailable, using animated neon aurora fallback:", err);
-      }
-    };
-
-    initTubes();
-  </script>
 </body>
 </html>
 """
 
 
-_FAVICON_SVG = (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
-    '<rect width="64" height="64" rx="14" fill="#03050a"/>'
-    '<circle cx="32" cy="32" r="22" fill="none" stroke="#f967fb" stroke-width="3"/>'
-    '<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" '
-    'fill="#ffffff" font-family="Georgia,serif" font-size="28">L</text></svg>'
-)
-
-
 async def favicon(request: Request) -> Response:
-    return Response(content=_FAVICON_SVG, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+    icon = BRAND_DIR / "krichvora-mark-dark.svg"
+    if icon.exists():
+        return FileResponse(icon, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+    return Response(status_code=204)
+
+
+async def brand_asset(request: Request) -> Response:
+    filename = request.path_params["filename"]
+    media_type = _ALLOWED_BRAND_FILES.get(filename)
+    if not media_type:
+        return Response(status_code=404)
+    target = BRAND_DIR / filename
+    if not target.exists():
+        return Response(status_code=404)
+    return FileResponse(target, media_type=media_type, headers={"Cache-Control": "public, max-age=86400"})
 
 
 async def index(request: Request) -> HTMLResponse:
@@ -1540,7 +1421,7 @@ async def index(request: Request) -> HTMLResponse:
 
 
 async def api_health(request: Request) -> JSONResponse:
-    return JSONResponse({"status": "ok", "provider": get_active_provider_info()["provider"]})
+    return JSONResponse({"status": "ok", "brand": "KRICHVORA", "provider": get_active_provider_info()["provider"]})
 
 
 async def api_status(request: Request) -> JSONResponse:
@@ -1550,6 +1431,8 @@ async def api_status(request: Request) -> JSONResponse:
     return JSONResponse(
         {
             "ok": True,
+            "brand": "KRICHVORA",
+            "category": "AI Workforce Platform",
             "provider": get_active_provider_info(),
             "graphs": graphs,
             "workflows": WORKFLOW_META,
@@ -1712,6 +1595,7 @@ app = Starlette(
     routes=[
         Route("/", index),
         Route("/favicon.ico", favicon),
+        Route("/brand/{filename}", brand_asset),
         Route("/api/health", api_health),
         Route("/api/status", api_status),
         Route("/api/workflows", api_workflows),
@@ -1734,7 +1618,7 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", "8000"))
     info = get_active_provider_info()
     print(
-        f"Starting LangGraph® 3D Multi-Agent Hub on http://{host}:{port} | "
-        f"LLM: {info['provider']} ({info['model']}) | Search: {info['search_backend']}"
+        f"Starting KRICHVORA AI Workforce Platform on http://{host}:{port} | "
+        f"Model: {info['provider']} ({info['model']}) | Retrieval: {info['search_backend']}"
     )
     uvicorn.run(app, host=host, port=port)

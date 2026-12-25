@@ -1,0 +1,47 @@
+{
+  "brand": "KRICHVORA",
+  "category": "AI Workforce Platform",
+  "phase": "Phase 1 — Brand Identity and Positioning",
+  "status": "Strategic direction selected; formal legal name clearance pending",
+  "promise": "Turn complex work into coordinated intelligent execution.",
+  "coreMessage": "KRICHVORA coordinates intelligent AI capabilities to help professionals and businesses get meaningful work done.",
+  "removedElements": {
+    "starElement": false,
+    "logoTagline": "INTELLIGENCE. IN MOTION. (removed)",
+    "registeredSymbol": "Omitted until formal trademark registration is completed"
+  },
+  "colors": {
+    "bgPrimary": "#07080c",
+    "bgElevated": "#0e1017",
+    "bgSurface": "#131620",
+    "bgInput": "#0b0d14",
+    "borderSubtle": "rgba(226, 232, 240, 0.11)",
+    "borderStrong": "rgba(226, 232, 240, 0.22)",
+    "silverLight": "#f8fafc",
+    "silverMid": "#cbd5e1",
+    "silverDark": "#94a3b8",
+    "violetAccent": "#8b5cf6",
+    "violetStrong": "#7c3aed",
+    "violetSoft": "rgba(139, 92, 246, 0.14)",
+    "violetBorder": "rgba(167, 139, 250, 0.36)",
+    "textPrimary": "#f4f4f6",
+    "textSecondary": "#cbd5e1",
+    "textMuted": "#94a3b8",
+    "statusOk": "#4ade80",
+    "statusWarn": "#fbbf24",
+    "statusError": "#f87171",
+    "statusInfo": "#a78bfa"
+  },
+  "typography": {
+    "sans": "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    "mono": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+    "wordmarkTracking": "0.18em",
+    "headlineTracking": "-0.03em"
+  },
+  "assets": {
+    "markDark": "/brand/krichvora-mark-dark.svg",
+    "markLight": "/brand/krichvora-mark-light.svg",
+    "markMono": "/brand/krichvora-mark-mono.svg",
+    "wordmark": "/brand/krichvora-wordmark.svg"
+  }
+}
