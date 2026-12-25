@@ -369,6 +369,7 @@ def run_suite(live: bool = False) -> None:
             assert papers_resp.status_code == 200 and papers_resp.json()["count"] >= 1, papers_resp.text
             live_resp = c.post(
                 "/api/missions/stream",
+                headers=biz_headers,
                 json={
                     "objective": "Summarize the KRICHVORA Operating Handbook approval policy and quarterly priorities with citations.",
                     "deliverable_type": "brief",

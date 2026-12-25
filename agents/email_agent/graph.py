@@ -21,16 +21,16 @@ from pathlib import Path
 from typing import Literal, TypedDict
 
 from dotenv import load_dotenv
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
+from platform_db import append_workspace_memory, list_workspace_memories
 from utils.models import model
 
 load_dotenv(Path(__file__).resolve().parent.parent.parent / ".env", override=False)
-
-_MEMORY_FILE = Path(__file__).resolve().parent / "email_memory.json"
 
 
 class RouterSchema(BaseModel):
@@ -86,21 +86,18 @@ tools = [schedule_meeting, check_calendar_availability, write_email, Done]
 tools_by_name = {t.name: t for t in tools}
 
 
-# --- Persistent lightweight JSON memory (cross-thread) ---
-def _read_memories() -> list[str]:
-    if not _MEMORY_FILE.exists():
-        return []
-    try:
-        data = json.loads(_MEMORY_FILE.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
-    except Exception:
-        return []
+# --- Workspace-scoped persistent memory (cross-thread, tenant-isolated) ---
+def _resolve_ws(config: RunnableConfig | None) -> str:
+    ws_id = ((config or {}).get("configurable") or {}).get("workspace_id")
+    return str(ws_id).strip() if ws_id else "_standalone"
 
 
-def _append_memory(note: str) -> None:
-    items = _read_memories()
-    items.append(note)
-    _MEMORY_FILE.write_text(json.dumps(items[-25:], indent=2), encoding="utf-8")
+def _read_memories(workspace_id: str) -> list[str]:
+    return list_workspace_memories(workspace_id, namespace="email", limit=25)
+
+
+def _append_memory(workspace_id: str, note: str) -> None:
+    append_workspace_memory(workspace_id, note, namespace="email", keep_last=25)
 
 
 # --- State definitions ---
@@ -194,8 +191,9 @@ response_agent = agent_builder.compile()
 
 
 # --- Memory & Triage Nodes ---
-def load_memory(state: State) -> dict:
-    memories = _read_memories()
+def load_memory(state: State, config: RunnableConfig) -> dict:
+    ws_id = _resolve_ws(config)
+    memories = _read_memories(ws_id)
     return {"loaded_memory": "\n".join(f"- {m}" for m in memories) if memories else ""}
 
 
@@ -291,13 +289,14 @@ def human_input(state: State) -> Command[Literal["response_agent", "__end__"]]:
     )
 
 
-def create_memory(state: State) -> dict:
-    """Persist a concise summary note after handling an email."""
+def create_memory(state: State, config: RunnableConfig) -> dict:
+    """Persist a concise summary note strictly scoped to the active workspace."""
+    ws_id = _resolve_ws(config)
     author, _, subject, _ = parse_email(state["email_input"])
     decision = state.get("classification_decision", "unknown")
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M")
-    _append_memory(f"[{timestamp}] ({decision}) Email from {author}: {subject}")
-    return {"loaded_memory": "\n".join(f"- {m}" for m in _read_memories())}
+    _append_memory(ws_id, f"[{timestamp}] ({decision}) Email from {author}: {subject}")
+    return {"loaded_memory": "\n".join(f"- {m}" for m in _read_memories(ws_id))}
 
 
 overall_workflow = (

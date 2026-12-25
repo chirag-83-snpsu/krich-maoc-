@@ -5,12 +5,12 @@ Validates all Phase 4 remediations offline without calling paid/external APIs:
   2. Empty genre lookup in music_agent avoids SQL `IN ()` syntax error
   3. Deep Agent imports cleanly with zero API keys (lazy proxy)
   4. SSRF guard rejects IPv4/IPv6 loopback & private hosts; World Bank regex rejects bad input
-  5. Strict auth mode (`KRICHVORA_AUTH_REQUIRED=true`) returns 401 on protected & legacy routes
-  6. `DELETE /api/auth/logout` revokes session token immediately
-  7. Malformed JSON returns 400 (never 500) + baseline security headers present
-  8. Revocation gates enforced on legacy `/api/search`, `/api/rag`, `/api/email`, `/api/assistant`, and P3 export
-  9. Mission approval SHA-256 hash integrity blocks tampered payloads + `/cancel` works
-  10. Workspace model policy wiring & `usage_metadata` helper behavior
+  5. Auth required BY DEFAULT (with KRICHVORA_AUTH_REQUIRED unset) returns 401
+  6. Hardcoded operator password rejected; env-configured operator password honored & scoped
+  7. Malformed JSON returns 400 + baseline security headers + revocation gates
+  8. Approval SHA-256 hash integrity blocks tampered payloads + `/cancel` works
+  9. `DELETE /api/auth/logout` revokes session token immediately
+  10. Cross-user isolation: User B cannot read User A's workspaces, missions, docs, threads, memory, or resume A's threads
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ if str(ROOT) not in sys.path:
 
 def run_phase4_suite() -> None:
     # 1. Lazy import safety with zero API keys
-    old_env = {k: os.environ.get(k) for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "LLM_PROVIDER", "KRICHVORA_DB_PATH", "KRICHVORA_AUTH_REQUIRED")}
+    old_env = {k: os.environ.get(k) for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "LLM_PROVIDER", "KRICHVORA_DB_PATH", "KRICHVORA_AUTH_REQUIRED", "KRICHVORA_OPERATOR_PASSWORD")}
     try:
         for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "LLM_PROVIDER"):
             os.environ[k] = ""
@@ -68,13 +68,15 @@ def run_phase4_suite() -> None:
             pass
         print("OK [3/10] SSRF IPv4/IPv6 guard & World Bank input validation verified")
 
-        # 4. Strict auth mode + isolated temp DB
+        # 4. Auth required BY DEFAULT (KRICHVORA_AUTH_REQUIRED unset) + isolated temp DB
         with tempfile.TemporaryDirectory() as tmp:
             os.environ["KRICHVORA_DB_PATH"] = str(Path(tmp) / "p4_test.db")
-            os.environ["KRICHVORA_AUTH_REQUIRED"] = "true"
+            os.environ.pop("KRICHVORA_AUTH_REQUIRED", None)
+            os.environ.pop("KRICHVORA_OPERATOR_PASSWORD", None)
 
             import platform_db
             import validation_db
+            import runtime
             platform_db.init_db()
             validation_db.init_validation_db()
 
@@ -91,7 +93,7 @@ def run_phase4_suite() -> None:
             assert hr.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
             print("OK [4/10] Baseline HTTP security headers & health metadata verified")
 
-            # Unauthenticated calls must return 401 in strict auth mode
+            # Unauthenticated calls must return 401 BY DEFAULT (env var unset!)
             for method, path, body in (
                 ("GET", "/api/workspaces", None),
                 ("POST", "/api/workspaces", {"name": "Rogue", "type": "business"}),
@@ -109,7 +111,11 @@ def run_phase4_suite() -> None:
             ):
                 resp = c.get(path) if method == "GET" else c.post(path, json=body)
                 assert resp.status_code == 401, f"Expected 401 on {method} {path}, got {resp.status_code}"
-            print("OK [5/10] Strict auth mode enforces 401 across all protected & legacy routes")
+
+            # Hardcoded old operator password MUST fail login
+            old_pw = c.post("/api/auth/login", json={"email": "operator@krichvora.local", "password": "krichvora-local-operator"})
+            assert old_pw.status_code == 401, "Hardcoded operator password must NOT work!"
+            print("OK [5/11] Auth required by default (401) & hardcoded operator password rejected")
 
             # Register, malformed JSON -> 400, logout invalidates session -> 401
             reg = c.post("/api/auth/register", json={"name": "Sec Tester", "email": "sec@test.local", "password": "strongpassword"})
@@ -174,7 +180,80 @@ def run_phase4_suite() -> None:
             from utils.models import detect_provider
             info = detect_provider(preferred_provider="groq", preferred_model="custom-test-model")
             assert info["provider"] != "groq" and info["provider"] in ("unconfigured", "ollama", "gemini", "openrouter", "openai", "anthropic")
-            print(f"OK [10/10] Workspace model policy override fallback verified safely (fallback -> {info['provider']})")
+            print(f"OK [10/11] Workspace model policy override fallback verified safely (fallback -> {info['provider']})")
+
+            # 11. Cross-user isolation: Alice vs Bob (threads, memory, missions, docs, workspaces, HITL resume, operator scoping)
+            alice_reg = c.post("/api/auth/register", json={"name": "Alice", "email": "alice-iso@test.local", "password": "alicepassword"})
+            bob_reg = c.post("/api/auth/register", json={"name": "Bob", "email": "bob-iso@test.local", "password": "bobpassword"})
+            assert alice_reg.status_code == 201 and bob_reg.status_code == 201
+            alice_tok, alice_ws = alice_reg.json()["token"], alice_reg.json()["active_workspace_id"]
+            bob_tok, bob_ws = bob_reg.json()["token"], bob_reg.json()["active_workspace_id"]
+            alice_h = {"Authorization": f"Bearer {alice_tok}", "X-Workspace-Id": alice_ws}
+            bob_h = {"Authorization": f"Bearer {bob_tok}", "X-Workspace-Id": bob_ws}
+            bob_spoof_alice = {"Authorization": f"Bearer {bob_tok}", "X-Workspace-Id": alice_ws}
+
+            # Alice creates a mission, a knowledge doc, a thread (paused), and entries in all 3 memory stores
+            a_doc = c.post("/api/knowledge", headers=alice_h, json={"title": "Alice Secret", "content": "CONFIDENTIAL-ALICE-TOKEN-771"})
+            assert a_doc.status_code == 201
+            a_msn_sr = c.post("/api/missions/stream", headers=alice_h, json={"objective": "Alice private mission summary", "offline_mock": True})
+            assert a_msn_sr.status_code == 200
+            a_mid = next(json.loads(ln[5:].strip())["mission_id"] for fr in a_msn_sr.text.split("\n\n") if "event: start" in fr for ln in fr.splitlines() if ln.startswith("data:"))
+
+            alice_tid = f"thread-alice-{alice_ws}"
+            runtime.THREADS[alice_tid] = {
+                "thread_id": alice_tid,
+                "workspace_id": alice_ws,
+                "workflow": "email",
+                "label": "Alice Private Thread",
+                "created_at": "2026-12-25T09:00:00",
+                "status": "interrupted",
+                "steps": [{"title": "secret", "detail": "ALICE-THREAD-SECRET"}],
+                "final_output": "ALICE-PRIVATE-OUTPUT",
+                "pending_interrupt": {"hitl_mode": "reply", "prompt": "Alice secret prompt"},
+            }
+            platform_db.append_workspace_memory(alice_ws, "ALICE-EMAIL-SECRET", namespace="email")
+            runtime._get_store("music_store", alice_ws).put(("memory_profile", "1"), "user_memory", {"memory": {"customer_id": "1", "music_preferences": ["ALICE-SECRET-GENRE"]}})
+            runtime._get_store("deep_agent", alice_ws).put(("notes",), "k1", {"note": "ALICE-STRATEGY-SECRET"})
+
+            # Alice can read her own thread and all 3 memory entries
+            assert c.get(f"/api/threads/{alice_tid}", headers=alice_h).status_code == 200
+            a_mem = c.get("/api/memory", headers=alice_h).json()
+            assert "ALICE-EMAIL-SECRET" in a_mem["email_memories"]
+            assert "ALICE-SECRET-GENRE" in str(a_mem["music_profiles"])
+            assert "ALICE-STRATEGY-SECRET" in str(a_mem["deep_agent_memories"])
+
+            # Bob MUST NOT list Alice's workspace
+            bob_ws_ids = [w["id"] for w in c.get("/api/workspaces", headers=bob_h).json()["workspaces"]]
+            assert alice_ws not in bob_ws_ids
+
+            # Bob spoofing Alice's X-Workspace-Id MUST get 403 across all read/write endpoints
+            for path in ("/api/missions", "/api/knowledge", "/api/agents", "/api/validation", "/api/threads", "/api/memory", "/api/audit", "/api/members"):
+                r = c.get(path, headers=bob_spoof_alice)
+                assert r.status_code == 403, f"Expected 403 when Bob spoofs Alice ws on {path}, got {r.status_code}"
+
+            # Bob using his OWN workspace cannot read Alice's mission, thread, resume her paused thread, or see her memories
+            assert c.get(f"/api/missions/{a_mid}", headers=bob_h).status_code == 404
+            assert c.get(f"/api/threads/{alice_tid}", headers=bob_h).status_code == 404
+            assert alice_tid not in [t["thread_id"] for t in c.get("/api/threads", headers=bob_h).json()["threads"]]
+            assert c.post("/api/resume", headers=bob_h, json={"thread_id": alice_tid, "action": "reply", "value": "hijack"}).status_code == 404
+            b_mem = c.get("/api/memory", headers=bob_h).json()
+            assert b_mem["email_memories"] == [] and b_mem["music_profiles"] == [] and b_mem["deep_agent_memories"] == []
+            assert c.post("/api/knowledge/search", headers=bob_h, json={"query": "CONFIDENTIAL-ALICE-TOKEN-771"}).json()["results"] == []
+
+            # Operator password read from env var works ONLY on a fresh DB, and operator cannot see Alice's/Bob's private workspaces
+            with tempfile.TemporaryDirectory() as tmp2:
+                os.environ["KRICHVORA_DB_PATH"] = str(Path(tmp2) / "op_test.db")
+                os.environ["KRICHVORA_OPERATOR_PASSWORD"] = "EnvSecretTest!99"
+                platform_db.init_db()
+                # Create a private user in tmp2 DB
+                u_reg = c.post("/api/auth/register", json={"name": "Private User", "email": "priv@test.local", "password": "privpassword"})
+                priv_ws = u_reg.json()["active_workspace_id"]
+                op_login = c.post("/api/auth/login", json={"email": "operator@krichvora.local", "password": "EnvSecretTest!99"})
+                assert op_login.status_code == 200
+                op_h = {"Authorization": f"Bearer {op_login.json()['token']}"}
+                op_ws_ids = [w["id"] for w in c.get("/api/workspaces", headers=op_h).json()["workspaces"]]
+                assert priv_ws not in op_ws_ids, "Operator must NOT see unrelated users' private workspaces!"
+            print("OK [11/11] Cross-user isolation (workspaces, missions, docs, threads, HITL resume, all 3 memory stores, env operator pw)")
     finally:
         for k, v in old_env.items():
             if v is None:

@@ -111,29 +111,39 @@ WORKFLOW_META: dict[str, dict[str, Any]] = {
 }
 
 
-def _get_store(workflow: str) -> InMemoryStore:
-    if workflow not in _STORES:
-        _STORES[workflow] = InMemoryStore()
-    return _STORES[workflow]
+def _scope_key(workspace_id: str, workflow: str) -> str:
+    ws = (workspace_id or "").strip()
+    if not ws:
+        raise ValueError("workspace_id is required for scoped runtime state.")
+    return f"{ws}:{workflow}"
 
 
-def _get_checkpointer(workflow: str) -> InMemorySaver:
-    if workflow not in _CHECKPOINTERS:
-        _CHECKPOINTERS[workflow] = InMemorySaver()
-    return _CHECKPOINTERS[workflow]
+def _get_store(workflow: str, workspace_id: str) -> InMemoryStore:
+    key = _scope_key(workspace_id, workflow)
+    if key not in _STORES:
+        _STORES[key] = InMemoryStore()
+    return _STORES[key]
 
 
-def get_workflow_graph(workflow: str):
-    """Compile and cache the requested workflow with checkpointer + store."""
+def _get_checkpointer(workflow: str, workspace_id: str) -> InMemorySaver:
+    key = _scope_key(workspace_id, workflow)
+    if key not in _CHECKPOINTERS:
+        _CHECKPOINTERS[key] = InMemorySaver()
+    return _CHECKPOINTERS[key]
+
+
+def get_workflow_graph(workflow: str, workspace_id: str):
+    """Compile and cache the requested workflow isolated per workspace."""
     if workflow not in WORKFLOW_META:
         raise ValueError(f"Unknown workflow: {workflow}")
 
+    key = _scope_key(workspace_id, workflow)
     with _GRAPH_LOCK:
-        if workflow in _COMPILED_GRAPHS:
-            return _COMPILED_GRAPHS[workflow]
+        if key in _COMPILED_GRAPHS:
+            return _COMPILED_GRAPHS[key]
 
-        cp = _get_checkpointer(workflow)
-        store = _get_store(workflow)
+        cp = _get_checkpointer(workflow, workspace_id)
+        store = _get_store(workflow, workspace_id)
 
         if workflow == "music_store":
             mod = importlib.import_module(
@@ -172,7 +182,7 @@ def get_workflow_graph(workflow: str):
         else:
             raise ValueError(f"Unsupported workflow: {workflow}")
 
-        _COMPILED_GRAPHS[workflow] = graph
+        _COMPILED_GRAPHS[key] = graph
         return graph
 
 
@@ -421,16 +431,26 @@ def _normalize_chunk(chunk: Any) -> tuple[tuple[str, ...], dict[str, Any]]:
 async def stream_workflow(
     workflow: str,
     input_data: Any,
+    workspace_id: str,
     thread_id: str | None = None,
     is_resume: bool = False,
 ) -> AsyncIterator[str]:
-    """Yield SSE events while executing or resuming a LangGraph workflow."""
+    """Yield SSE events while executing or resuming a workspace-scoped LangGraph workflow."""
     if workflow not in WORKFLOW_META:
         yield _sse("error", {"message": f"Unknown workflow '{workflow}'"})
         return
 
+    ws = (workspace_id or "").strip()
+    if not ws:
+        yield _sse("error", {"message": "workspace_id is required."})
+        return
+
     meta = WORKFLOW_META[workflow]
     tid = thread_id or f"{workflow}-{uuid.uuid4().hex[:8]}"
+    existing = THREADS.get(tid)
+    if existing and existing.get("workspace_id") != ws:
+        yield _sse("error", {"message": "Thread not found in this workspace."})
+        return
     t_start = time.perf_counter()
     now_iso = datetime.now().isoformat(timespec="seconds")
 
@@ -438,6 +458,7 @@ async def stream_workflow(
         tid,
         {
             "thread_id": tid,
+            "workspace_id": ws,
             "workflow": workflow,
             "label": meta["label"],
             "created_at": now_iso,
@@ -462,13 +483,13 @@ async def stream_workflow(
     )
 
     try:
-        graph = get_workflow_graph(workflow)
+        graph = get_workflow_graph(workflow, ws)
     except Exception as exc:
         record["status"] = "error"
         yield _sse("error", {"message": f"Failed to initialize {workflow}: {exc}"})
         return
 
-    config = {"configurable": {"thread_id": tid}, "recursion_limit": 40}
+    config = {"configurable": {"thread_id": tid, "workspace_id": ws}, "recursion_limit": 40}
     queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
     loop = asyncio.get_running_loop()
 
@@ -602,23 +623,20 @@ async def stream_workflow(
     )
 
 
-def get_memory_snapshot() -> dict[str, Any]:
-    """Return both Music Store InMemoryStore profiles and Email Agent JSON memory."""
-    from pathlib import Path
+def get_memory_snapshot(workspace_id: str) -> dict[str, Any]:
+    """Return workspace-isolated email memories, Music Store profiles, and Deep Agent notes."""
+    from platform_db import list_workspace_memories
 
-    email_mem_file = Path(__file__).resolve().parent / "agents" / "email_agent" / "email_memory.json"
-    email_memories: list[str] = []
-    if email_mem_file.exists():
-        try:
-            data = json.loads(email_mem_file.read_text(encoding="utf-8"))
-            if isinstance(data, list):
-                email_memories = data
-        except Exception:
-            pass
+    ws = (workspace_id or "").strip()
+    if not ws:
+        return {"email_memories": [], "music_profiles": [], "deep_agent_memories": []}
+
+    email_memories = list_workspace_memories(ws, namespace="email", limit=25)
 
     music_profiles: list[dict[str, Any]] = []
-    if "music_store" in _STORES:
-        store = _STORES["music_store"]
+    music_key = _scope_key(ws, "music_store")
+    if music_key in _STORES:
+        store = _STORES[music_key]
         try:
             for item in store.search(("memory_profile",)):
                 music_profiles.append({"namespace": list(item.namespace), "key": item.key, "value": item.value})
@@ -626,8 +644,9 @@ def get_memory_snapshot() -> dict[str, Any]:
             pass
 
     deep_memories: list[dict[str, Any]] = []
-    if "deep_agent" in _STORES:
-        store = _STORES["deep_agent"]
+    deep_key = _scope_key(ws, "deep_agent")
+    if deep_key in _STORES:
+        store = _STORES[deep_key]
         try:
             for item in store.search(()):
                 deep_memories.append({"namespace": list(item.namespace), "key": item.key, "value": item.value})
@@ -641,8 +660,23 @@ def get_memory_snapshot() -> dict[str, Any]:
     }
 
 
-def list_threads(limit: int = 12) -> list[dict[str, Any]]:
-    items = list(THREADS.values())
+def get_thread(thread_id: str, workspace_id: str) -> dict[str, Any] | None:
+    """Return thread record strictly if it belongs to `workspace_id`."""
+    ws = (workspace_id or "").strip()
+    if not ws:
+        return None
+    record = THREADS.get(thread_id)
+    if not record or record.get("workspace_id") != ws:
+        return None
+    return record
+
+
+def list_threads(workspace_id: str, limit: int = 12) -> list[dict[str, Any]]:
+    """Return recent threads belonging strictly to `workspace_id`."""
+    ws = (workspace_id or "").strip()
+    if not ws:
+        return []
+    items = [t for t in THREADS.values() if t.get("workspace_id") == ws]
     items.reverse()
     return [
         {

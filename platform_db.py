@@ -346,6 +346,14 @@ def init_db() -> None:
                 detail_json TEXT NOT NULL DEFAULT '{}',
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS workspace_memories (
+                id TEXT PRIMARY KEY,
+                workspace_id TEXT NOT NULL,
+                namespace TEXT NOT NULL DEFAULT 'email',
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
             """
         )
 
@@ -354,7 +362,8 @@ def init_db() -> None:
         if existing == 0:
             now = _now()
             demo_user_id = "user-operator"
-            pw_hash, salt = hash_password("krichvora-local-operator")
+            operator_pw = os.getenv("KRICHVORA_OPERATOR_PASSWORD", "").strip() or secrets.token_urlsafe(32)
+            pw_hash, salt = hash_password(operator_pw)
             conn.execute(
                 "INSERT INTO users (id, email, name, password_hash, salt, created_at) VALUES (?,?,?,?,?,?)",
                 (demo_user_id, "operator@krichvora.local", "Workspace Owner", pw_hash, salt, now),
@@ -656,8 +665,8 @@ def revoke_session(token: str | None) -> bool:
 
 
 def auth_required() -> bool:
-    """Strict production authentication mode (KRICHVORA_AUTH_REQUIRED=true)."""
-    return os.getenv("KRICHVORA_AUTH_REQUIRED", "false").strip().lower() in ("1", "true", "yes")
+    """Strict authentication enabled by default (opt out only with KRICHVORA_AUTH_REQUIRED=false)."""
+    return os.getenv("KRICHVORA_AUTH_REQUIRED", "true").strip().lower() not in ("0", "false", "no")
 
 
 def resolve_session(token: str | None) -> dict[str, Any]:
@@ -694,21 +703,16 @@ def resolve_session(token: str | None) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def list_workspaces(user_email: str | None = None) -> list[dict[str, Any]]:
+    """Return only workspaces the given user is explicitly a member of."""
+    if not user_email:
+        return []
     with get_conn() as conn:
-        if user_email and user_email != "operator@krichvora.local":
-            rows = conn.execute(
-                """SELECT w.*, m.role AS my_role FROM workspaces w
-                   JOIN members m ON w.id = m.workspace_id
-                   WHERE m.email = ? ORDER BY w.created_at ASC""",
-                (user_email.lower(),),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                """SELECT w.*, COALESCE(
-                       (SELECT role FROM members WHERE workspace_id = w.id AND email = 'operator@krichvora.local' LIMIT 1),
-                       'owner'
-                   ) AS my_role FROM workspaces w ORDER BY w.created_at ASC"""
-            ).fetchall()
+        rows = conn.execute(
+            """SELECT w.*, m.role AS my_role FROM workspaces w
+               JOIN members m ON w.id = m.workspace_id
+               WHERE LOWER(m.email) = ? ORDER BY w.created_at ASC""",
+            (user_email.lower().strip(),),
+        ).fetchall()
         result = []
         for r in rows:
             counts = {
@@ -1198,6 +1202,44 @@ def get_workspace_analytics(workspace_id: str) -> dict[str, Any]:
         "total_integrations": total_ints,
         "members": members,
     }
+
+
+# ---------------------------------------------------------------------------
+# Workspace-Scoped Memory (email / agent notes isolated per workspace_id)
+# ---------------------------------------------------------------------------
+
+def list_workspace_memories(workspace_id: str, namespace: str = "email", limit: int = 25) -> list[str]:
+    """Return memory entries strictly scoped to `workspace_id` and `namespace`."""
+    with get_conn() as conn:
+        rows = conn.execute(
+            """SELECT content FROM workspace_memories
+               WHERE workspace_id = ? AND namespace = ?
+               ORDER BY rowid DESC LIMIT ?""",
+            (workspace_id, namespace, limit),
+        ).fetchall()
+        return [str(r["content"]) for r in reversed(rows)]
+
+
+def append_workspace_memory(workspace_id: str, content: str, namespace: str = "email", keep_last: int = 25) -> None:
+    """Append a memory entry strictly scoped to `workspace_id` and trim oldest beyond `keep_last`."""
+    clean = (content or "").strip()
+    if not clean:
+        return
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO workspace_memories (id, workspace_id, namespace, content, created_at) VALUES (?,?,?,?,?)",
+            (f"wmem-{uuid.uuid4().hex[:12]}", workspace_id, namespace, clean, _now()),
+        )
+        conn.execute(
+            """DELETE FROM workspace_memories
+               WHERE workspace_id = ? AND namespace = ?
+                 AND rowid NOT IN (
+                     SELECT rowid FROM workspace_memories
+                     WHERE workspace_id = ? AND namespace = ?
+                     ORDER BY rowid DESC LIMIT ?
+                 )""",
+            (workspace_id, namespace, workspace_id, namespace, keep_last),
+        )
 
 
 # Initialize on import so schema and defaults always exist

@@ -91,8 +91,8 @@ jobs:
           assert len(s.json()['graphs']) == 10
           assert len(s.json()['workflows']) == 6
           assert c.get('/api/workflows').status_code == 200
-          assert c.get('/api/threads').status_code == 200
-          assert c.get('/api/memory').status_code == 200
+          assert c.get('/api/threads').status_code == 401
+          assert c.get('/api/memory').status_code == 401
           assert c.get('/api/evals/latest').status_code == 200
           assert c.get('/favicon.ico').status_code == 200
           for asset in ('krichvora-mark-dark.svg', 'krichvora-mark-light.svg', 'krichvora-mark-mono.svg', 'krichvora-wordmark.svg', 'brand-tokens.json'):

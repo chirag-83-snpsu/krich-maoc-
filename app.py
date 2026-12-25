@@ -63,10 +63,10 @@ from platform_db import (
 )
 from rbac import PERMISSIONS_MATRIX, ROLE_LABELS, has_permission
 from runtime import (
-    THREADS,
     WORKFLOW_META,
     build_resume_command,
     get_memory_snapshot,
+    get_thread,
     list_threads,
     stream_workflow,
 )
@@ -126,22 +126,30 @@ def _get_ctx(request: Request) -> dict:
             "role": "",
         }
 
-    ws_id = (
+    explicit_ws = (
         request.headers.get("x-workspace-id")
         or request.query_params.get("workspace_id")
-        or sess.get("active_workspace_id")
-        or "ws-business-default"
+        or ""
     ).strip()
+    ws_id = (explicit_ws or sess.get("active_workspace_id") or "").strip()
 
     workspaces = list_workspaces(user["email"])
     matched = next((w for w in workspaces if w["id"] == ws_id), None)
-    if not matched and not sess["authenticated"] and get_workspace(ws_id):
-        matched = next((w for w in list_workspaces() if w["id"] == ws_id), None)
+    if explicit_ws and not matched:
+        return {
+            "authenticated": sess["authenticated"],
+            "user": user,
+            "token": token,
+            "workspace_id": "",
+            "workspace": None,
+            "role": "",
+            "workspace_denied": True,
+        }
     if not matched and workspaces:
         matched = workspaces[0]
         ws_id = matched["id"]
 
-    role = (matched or {}).get("my_role", "member")
+    role = (matched or {}).get("my_role", "")
     return {
         "authenticated": sess["authenticated"],
         "user": user,
@@ -149,12 +157,15 @@ def _get_ctx(request: Request) -> dict:
         "workspace_id": ws_id,
         "workspace": matched,
         "role": role,
+        "workspace_denied": False,
     }
 
 
 def _require_auth(ctx: dict) -> JSONResponse | None:
     if not ctx.get("user"):
         return JSONResponse({"error": "Authentication required."}, status_code=401)
+    if ctx.get("workspace_denied"):
+        return JSONResponse({"error": "Access denied: you are not a member of the requested workspace."}, status_code=403)
     return None
 
 
@@ -310,18 +321,16 @@ async def api_auth_logout(request: Request) -> JSONResponse:
 
 async def api_workspaces_list(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
-    unauth = _require_auth(ctx)
-    if unauth:
-        return unauth
+    if not ctx.get("user"):
+        return JSONResponse({"error": "Authentication required."}, status_code=401)
     ws = list_workspaces(ctx["user"]["email"])
     return JSONResponse({"authenticated": ctx["authenticated"], "user": ctx["user"], "workspaces": ws})
 
 
 async def api_workspaces_create(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
-    unauth = _require_auth(ctx)
-    if unauth:
-        return unauth
+    if not ctx.get("user"):
+        return JSONResponse({"error": "Authentication required."}, status_code=401)
     data, bad = await _json_body(request)
     if bad:
         return bad
@@ -903,7 +912,7 @@ async def api_stream(request: Request) -> StreamingResponse:
         input_data = {"messages": [HumanMessage(content=msg)]}
 
     return StreamingResponse(
-        stream_workflow(workflow, input_data, thread_id=thread_id, is_resume=False),
+        stream_workflow(workflow, input_data, workspace_id=ctx["workspace_id"], thread_id=thread_id, is_resume=False),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
     )
@@ -925,7 +934,7 @@ async def api_resume(request: Request) -> StreamingResponse:
     action = str(data.get("action", "reply"))
     value = data.get("value")
 
-    record = THREADS.get(tid)
+    record = get_thread(tid, ctx["workspace_id"])
     if not record:
         async def _err():
             yield f"event: error\ndata: {json.dumps({'message': f'Thread {tid} not found'})}\n\n"
@@ -933,7 +942,7 @@ async def api_resume(request: Request) -> StreamingResponse:
 
     cmd = build_resume_command(record["workflow"], action, value, record.get("pending_interrupt"))
     return StreamingResponse(
-        stream_workflow(record["workflow"], cmd, thread_id=tid, is_resume=True),
+        stream_workflow(record["workflow"], cmd, workspace_id=ctx["workspace_id"], thread_id=tid, is_resume=True),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
     )
@@ -944,7 +953,7 @@ async def api_threads(request: Request) -> JSONResponse:
     unauth = _require_auth(ctx)
     if unauth:
         return unauth
-    return JSONResponse({"threads": list_threads()})
+    return JSONResponse({"threads": list_threads(ctx["workspace_id"])})
 
 
 async def api_thread_detail(request: Request) -> JSONResponse:
@@ -953,7 +962,7 @@ async def api_thread_detail(request: Request) -> JSONResponse:
     if unauth:
         return unauth
     tid = request.path_params["thread_id"]
-    record = THREADS.get(tid)
+    record = get_thread(tid, ctx["workspace_id"])
     if not record:
         return JSONResponse({"error": "thread not found"}, status_code=404)
     return JSONResponse(record)
@@ -1018,7 +1027,7 @@ async def api_email(request: Request) -> JSONResponse:
     try:
         from agents.email_agent.graph import graph as email_graph
 
-        out = email_graph.invoke({"email_input": data})
+        out = email_graph.invoke({"email_input": data}, config={"configurable": {"workspace_id": ctx["workspace_id"]}})
         msgs = out.get("messages", [])
         last_msg = extract_text(getattr(msgs[-1], "content", msgs[-1])) if msgs else None
         return JSONResponse(
@@ -1072,7 +1081,7 @@ async def api_memory(request: Request) -> JSONResponse:
     unauth = _require_auth(ctx)
     if unauth:
         return unauth
-    snap = get_memory_snapshot()
+    snap = get_memory_snapshot(ctx["workspace_id"])
     snap["memories"] = snap["email_memories"]
     return JSONResponse(snap)
 
