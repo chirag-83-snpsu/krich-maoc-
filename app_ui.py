@@ -187,7 +187,7 @@ INDEX_HTML = r"""<!doctype html>
       font-size: 12.5px;
       font-family: inherit;
       width: auto;
-      max-width: 290px;
+      max-width: 340px;
     }
     .view-nav { border-top: 1px solid var(--border); background: rgba(14, 16, 23, 0.92); }
     .view-nav-inner {
@@ -238,8 +238,30 @@ INDEX_HTML = r"""<!doctype html>
       margin: 0 auto;
       padding: 26px 24px 72px;
     }
-    .view { display: none; }
-    .view.active { display: block; animation: step-in 0.22s ease-out; }
+    .view {
+      display: block;
+      scroll-margin-top: calc(var(--topbar-h) + 20px);
+    }
+    .view + .view {
+      margin-top: 72px;
+      padding-top: 52px;
+      border-top: 1px solid rgba(226, 232, 240, 0.11);
+    }
+    .scroll-cue {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 22px;
+      padding: 8px 14px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: rgba(14, 16, 23, 0.72);
+      color: var(--text-muted);
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color 0.16s, color 0.16s;
+    }
+    .scroll-cue:hover { border-color: var(--violet-border); color: var(--silver-light); }
 
     /* Buttons & Badges */
     .btn {
@@ -858,8 +880,9 @@ INDEX_HTML = r"""<!doctype html>
       top: var(--topbar-h);
       right: 0;
       bottom: 0;
-      width: var(--insp-w);
-      max-width: 94vw;
+      width: min(var(--insp-w), 94vw);
+      max-width: 100vw;
+      overflow-x: hidden;
       z-index: 60;
       background: rgba(11, 13, 20, 0.96);
       backdrop-filter: blur(18px);
@@ -901,13 +924,15 @@ INDEX_HTML = r"""<!doctype html>
     .insp-body {
       flex: 1;
       overflow-y: auto;
+      overflow-x: hidden;
       padding: 18px 20px 24px;
       display: flex;
       flex-direction: column;
       gap: 16px;
+      min-width: 0;
     }
-    .insp-title { font-size: 20px; font-weight: 600; color: var(--silver-light); margin: 2px 0 0; line-height: 1.25; }
-    .insp-summary { font-size: 13.5px; color: var(--text-secondary); line-height: 1.6; margin: 0; }
+    .insp-title { font-size: 20px; font-weight: 600; color: var(--silver-light); margin: 2px 0 0; line-height: 1.25; overflow-wrap: break-word; }
+    .insp-summary { font-size: 13.5px; color: var(--text-secondary); line-height: 1.6; margin: 0; overflow-wrap: break-word; word-break: break-word; }
     .insp-section h5 {
       font-size: 10.5px;
       font-weight: 600;
@@ -926,7 +951,7 @@ INDEX_HTML = r"""<!doctype html>
     }
     .insp-steps li {
       display: grid;
-      grid-template-columns: 22px 1fr;
+      grid-template-columns: 22px minmax(0, 1fr);
       gap: 8px;
       font-size: 12.5px;
       color: var(--text-secondary);
@@ -935,7 +960,11 @@ INDEX_HTML = r"""<!doctype html>
       border: 1px solid var(--border);
       border-radius: 9px;
       padding: 8px 10px;
+      min-width: 0;
+      overflow-wrap: break-word;
+      word-break: break-word;
     }
+    .insp-steps li > span { min-width: 0; overflow-wrap: break-word; }
     .insp-steps .n {
       width: 20px;
       height: 20px;
@@ -950,8 +979,8 @@ INDEX_HTML = r"""<!doctype html>
       justify-content: center;
       margin-top: 1px;
     }
-    .insp-bullets { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; }
-    .insp-bullets li { margin: 3px 0; }
+    .insp-bullets { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; overflow-wrap: break-word; }
+    .insp-bullets li { margin: 3px 0; overflow-wrap: break-word; }
     .insp-foot {
       padding: 14px 20px;
       border-top: 1px solid var(--border);
@@ -984,6 +1013,9 @@ INDEX_HTML = r"""<!doctype html>
     footer { border-top: 1px solid var(--border); padding: 28px 24px; background: rgba(14, 16, 23, 0.92); }
     .footer-inner { max-width: 1360px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-muted); }
 
+    @media (min-width: 1101px) {
+      .kb-sticky-col { position: sticky; top: calc(var(--topbar-h) + 18px); }
+    }
     @media (max-width: 1279px) {
       body.inspector-open main { width: 100%; margin-right: auto; }
       body.inspector-open footer { width: 100%; margin-right: 0; }
@@ -1212,6 +1244,9 @@ INDEX_HTML = r"""<!doctype html>
             <span class="section-hint">Click any card to see how it works on the right side</span>
           </div>
           <div class="grid-3" id="overview-tools-grid"></div>
+          <div style="text-align:center;">
+            <button class="scroll-cue" onclick="switchView('missions')">Keep scrolling for Mission Engine ↓</button>
+          </div>
         </div>
       </section>
 
@@ -1470,7 +1505,7 @@ INDEX_HTML = r"""<!doctype html>
         <p class="page-sub">Add private docs for this workspace or pull from free public search, academic papers, and live data feeds. Click any tool card or item to inspect it.</p>
 
         <div class="split">
-          <div class="card">
+          <div class="card kb-sticky-col">
             <h3>Add Workspace Document</h3>
             <label class="fl">Title</label><input id="kb-title" placeholder="e.g., Q4 Client Onboarding Policy" />
             <label class="fl">Source Type</label>
@@ -1813,7 +1848,7 @@ INDEX_HTML = r"""<!doctype html>
           </div>
         </div>
 
-        <div class="grid-2">
+        <div class="grid-2" style="align-items:start;">
           <div class="card">
             <h3>Team &amp; Roles (RBAC)</h3>
             <div class="grid-3" style="margin-top:10px;">
@@ -2390,15 +2425,15 @@ INDEX_HTML = r"""<!doctype html>
       drawer.setAttribute('inert', '');
       document.getElementById('insp-toggle-btn').classList.remove('active');
     }
+    let ACTIVE_SECTION = 'overview';
     function toggleInspector() {
       if (document.body.classList.contains('inspector-open')) { closeInspector(); return; }
-      const activeView = document.querySelector('.view.active')?.id?.replace('view-', '') || 'overview';
       const viewMap = {
         overview: 'platform_overview', missions: 'tool_missions', studio: 'tool_studio',
         agents: 'tool_agents', knowledge: 'tool_kb', memory: 'tool_memory',
         validation: 'tool_validation', control: 'tool_control', brand: 'brand_wordmark'
       };
-      inspectKey(viewMap[activeView] || 'platform_overview');
+      inspectKey(viewMap[ACTIVE_SECTION] || 'platform_overview');
     }
     function inspectKey(key) {
       const item = TOOL_CATALOG[key];
@@ -2412,8 +2447,7 @@ INDEX_HTML = r"""<!doctype html>
     function inspectWorkflow(k) {
       const m = WORKFLOWS[k] || {};
       const info = WF_INFO[k] || {};
-      const inStudio = document.getElementById('view-studio')?.classList.contains('active');
-      const isCurrent = inStudio && ACTIVE_WF === k;
+      const isCurrent = ACTIVE_SECTION === 'studio' && ACTIVE_WF === k;
       openInspector({
         cat: 'Multi-Agent Team',
         title: m.label || k,
@@ -2425,7 +2459,7 @@ INDEX_HTML = r"""<!doctype html>
         tags: info.tags || ['Live SSE'],
         action: isCurrent
           ? { label: 'Run Workflow', fn: () => { closeInspector(); startWfStream(); } }
-          : { label: 'Open in Studio', fn: () => { selectWf(k, false); switchView('studio'); } }
+          : { label: 'Jump to Studio', fn: () => { selectWf(k, false); switchView('studio'); } }
       });
     }
     function inspectGraph(name, path) {
@@ -2546,27 +2580,68 @@ INDEX_HTML = r"""<!doctype html>
       if (tb) document.documentElement.style.setProperty('--topbar-h', `${Math.ceil(tb.getBoundingClientRect().height)}px`);
     }
     let pxTicking = false;
+    function setActiveTab(name) {
+      if (!name) return;
+      ACTIVE_SECTION = name;
+      document.querySelectorAll('.vtab').forEach(t => {
+        const isOn = t.dataset.view === name;
+        t.classList.toggle('active', isOn);
+        if (isOn) {
+          const nav = t.parentElement;
+          if (nav && nav.scrollWidth > nav.clientWidth) {
+            const left = t.offsetLeft - 24;
+            const right = t.offsetLeft + t.offsetWidth + 24;
+            if (left < nav.scrollLeft) nav.scrollLeft = left;
+            else if (right > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = right - nav.clientWidth;
+          }
+        }
+      });
+    }
+    function updateScrollSpy() {
+      const sections = Array.from(document.querySelectorAll('main > section.view'));
+      if (!sections.length) return;
+      const topbarH = document.getElementById('topbar')?.getBoundingClientRect().height || 92;
+      const probeY = topbarH + 140;
+      let current = sections[0].id.replace('view-', '');
+      for (const sec of sections) {
+        const r = sec.getBoundingClientRect();
+        if (r.top <= probeY) current = sec.id.replace('view-', '');
+      }
+      if ((window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 24)) {
+        current = sections[sections.length - 1].id.replace('view-', '');
+      }
+      if (current !== ACTIVE_SECTION) setActiveTab(current);
+    }
     function updateParallax() {
       pxTicking = false;
       const y = window.scrollY || window.pageYOffset || 0;
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       const bar = document.getElementById('scroll-progress-bar');
       if (bar) bar.style.transform = `scaleX(${Math.min(1, Math.max(0, y / maxScroll)).toFixed(4)})`;
+      updateScrollSpy();
       if (REDUCED_MOTION) return;
 
+      const pct = Math.min(1, Math.max(0, y / maxScroll));
       document.querySelectorAll('[data-px-bg]').forEach(el => {
         const sp = parseFloat(el.getAttribute('data-px-bg')) || 0;
-        const drift = Math.max(-180, Math.min(180, -y * sp));
+        const drift = -(pct * 900 * sp);
         el.style.transform = `translate3d(0, ${drift.toFixed(1)}px, 0)`;
       });
-      document.querySelectorAll('.view.active [data-parallax]').forEach(el => {
+      const vhHalf = window.innerHeight / 2;
+      document.querySelectorAll('.view [data-parallax]').forEach(el => {
         const sp = parseFloat(el.getAttribute('data-parallax')) || 0;
         const rot = parseFloat(el.getAttribute('data-parallax-rot')) || 0;
-        const dy = Math.max(-90, Math.min(90, y * sp));
         if (el.classList.contains('hero-orbit')) {
+          const dy = Math.max(-90, Math.min(90, y * sp));
           const deg = -14 + Math.max(-10, Math.min(10, y * rot));
           el.style.transform = `translate3d(-50%, calc(-46% + ${dy.toFixed(1)}px), 0) rotate(${deg.toFixed(2)}deg)`;
+        } else if (el.closest('#view-overview .hero-banner')) {
+          const dy = Math.max(-54, Math.min(54, y * sp));
+          el.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0)`;
         } else {
+          const rect = el.getBoundingClientRect();
+          const dist = (rect.top + rect.height / 2) - vhHalf;
+          const dy = Math.max(-36, Math.min(36, dist * sp));
           el.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0)`;
         }
       });
@@ -2580,10 +2655,10 @@ INDEX_HTML = r"""<!doctype html>
         entries.forEach(en => {
           if (en.isIntersecting) { en.target.classList.remove('pre'); io.unobserve(en.target); }
         });
-      }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
-      document.querySelectorAll('.view.active .reveal').forEach(el => {
+      }, { threshold: 0.06, rootMargin: '0px 0px -20px 0px' });
+      document.querySelectorAll('.reveal').forEach(el => {
         const rect = el.getBoundingClientRect();
-        if (rect.top > window.innerHeight * 0.96) { el.classList.add('pre'); io.observe(el); }
+        if (rect.top > window.innerHeight * 0.98) { el.classList.add('pre'); io.observe(el); }
       });
     }
 
@@ -2632,12 +2707,13 @@ INDEX_HTML = r"""<!doctype html>
       return html;
     }
 
-    /* ---- Navigation ---- */
+    /* ---- Single-Page Smooth Navigation (Scroll-Spy Synced) ---- */
     function switchView(name) {
-      document.querySelectorAll('.vtab').forEach(t => t.classList.toggle('active', t.dataset.view === name));
-      document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${name}`));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      setTimeout(() => { setupRevealObserver(); scheduleParallax(); }, 40);
+      setActiveTab(name);
+      const target = document.getElementById(`view-${name}`);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
       if (name === 'missions') loadMissions();
       if (name === 'studio') refreshThreads();
       if (name === 'agents') loadAgents();
@@ -2726,7 +2802,7 @@ INDEX_HTML = r"""<!doctype html>
         document.getElementById('ov-ints').textContent = `${analytics.connected_integrations}/${analytics.total_integrations} integrations active`;
         document.getElementById('ov-eval').textContent = typeof evals.avg_score === 'number' ? `${Math.round(evals.avg_score*100)}%` : '—';
       } catch {}
-      await Promise.allSettled([loadAgents(), loadMissions(), loadKnowledge(), loadMemory(), refreshThreads()]);
+      await Promise.allSettled([loadAgents(), loadMissions(), loadKnowledge(), loadMemory(), loadValidation(), loadControlCenter(), refreshThreads()]);
     }
 
     async function createWorkspace() {
@@ -3035,7 +3111,7 @@ INDEX_HTML = r"""<!doctype html>
           data.custom.map(a => `<option value="${esc(a.id)}">[Custom] ${esc(a.name)}</option>`).join('') +
           data.builtin.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
         document.getElementById('custom-agents-list').innerHTML = data.custom.length
-          ? data.custom.map((a, i) => `<div class="list-item inspectable" onclick="inspectAgent('custom',${i})"><div><strong>${esc(a.name)}</strong><div class="meta">${esc(a.purpose)} · ${esc(a.visibility)}</div></div><div class="row"><button class="btn btn-outline btn-sm" onclick="event.stopPropagation();useAgent('${esc(a.id)}')">Run</button><button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteAgent('${esc(a.id)}')">Delete</button></div></div>`).join('')
+          ? data.custom.map((a, i) => `<div class="list-item inspectable" onclick="inspectAgent('custom',${i})"><div style="min-width:0;flex:1;"><strong>${esc(a.name)}</strong><div class="meta">${esc(a.purpose)} · ${esc(a.visibility)}</div></div><div class="row" style="flex-wrap:nowrap;flex-shrink:0;"><button class="btn btn-outline btn-sm" onclick="event.stopPropagation();useAgent('${esc(a.id)}')">Run</button><button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteAgent('${esc(a.id)}')">Delete</button></div></div>`).join('')
           : '<p>No custom agents yet.</p>';
         document.getElementById('builtin-agents-list').innerHTML = data.builtin.map((a, i) => `<div class="list-item inspectable" onclick="inspectAgent('builtin',${i})"><div><strong>${esc(a.name)}</strong><div class="meta">${esc(a.category)} — ${esc(a.purpose)}</div></div><button class="btn btn-outline btn-sm" onclick="event.stopPropagation();useAgent('${esc(a.id)}')">Use</button></div>`).join('');
       } catch {}
