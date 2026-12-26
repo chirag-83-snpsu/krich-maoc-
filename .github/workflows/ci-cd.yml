@@ -36,6 +36,9 @@ jobs:
           uv run python -m py_compile \
             app.py \
             app_ui.py \
+            ui_effects.py \
+            public_pages.py \
+            google_auth.py \
             platform_db.py \
             validation_db.py \
             rbac.py \
@@ -46,6 +49,8 @@ jobs:
             scripts/run_evals.py \
             scripts/test_phase2.py \
             scripts/test_phase4.py \
+            scripts/test_core_flows.py \
+            scripts/test_google_auth.py \
             scripts/download_free_datasets.py \
             utils/models.py \
             utils/free_search.py \
@@ -84,7 +89,14 @@ jobs:
           assert 'LangGraph®' not in html
           assert 'INTELLIGENCE. IN MOTION.' not in html
           assert 'Turn complex work into' in html
+          assert 'Continue with Google' in html
+          assert 'tubes-canvas' in html
           assert c.get('/api/health').status_code == 200
+          assert c.get('/api/auth/providers').status_code == 200
+          for pub in ('/about', '/privacy', '/terms', '/contact'):
+              pr = c.get(pub)
+              assert pr.status_code == 200
+              assert 'tubes-canvas' in pr.text
           s = c.get('/api/status')
           assert s.status_code == 200
           assert s.json()['brand'] == 'KRICHVORA'
@@ -115,6 +127,22 @@ jobs:
           OPENROUTER_API_KEY: ""
           GROQ_API_KEY: ""
         run: uv run python scripts/test_phase4.py
+
+      - name: Run core E2E flows suite (auth, approval/export, isolation)
+        env:
+          LLM_PROVIDER: ""
+          GEMINI_API_KEY: ""
+          OPENROUTER_API_KEY: ""
+          GROQ_API_KEY: ""
+        run: uv run python scripts/test_core_flows.py
+
+      - name: Run Google OAuth security & flow suite (mocked, offline)
+        env:
+          LLM_PROVIDER: ""
+          GEMINI_API_KEY: ""
+          OPENROUTER_API_KEY: ""
+          GROQ_API_KEY: ""
+        run: uv run python scripts/test_google_auth.py
 
       - name: Run offline evaluation wiring check
         env:

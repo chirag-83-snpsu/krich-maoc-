@@ -57,6 +57,9 @@ def run_google_auth_suite() -> None:
         "GOOGLE_REDIRECT_URI",
     )
     old_env = {k: os.environ.get(k) for k in env_keys}
+    import dotenv
+    orig_load_dotenv = dotenv.load_dotenv
+    dotenv.load_dotenv = lambda *a, **kw: False
 
     try:
         with tempfile.TemporaryDirectory() as tmp:
@@ -319,6 +322,7 @@ def run_google_auth_suite() -> None:
                 app_mod.exchange_code_for_tokens = orig_exchange
                 app_mod.verify_google_id_token = orig_app_verify
     finally:
+        dotenv.load_dotenv = orig_load_dotenv
         for k, v in old_env.items():
             if v is None:
                 os.environ.pop(k, None)

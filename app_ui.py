@@ -12,6 +12,8 @@ Design & UX highlights:
     Market Validation features, IDs, endpoints, and RBAC/tenant isolation
 """
 
+from ui_effects import TUBES_CSS, TUBES_HTML, TUBES_SCRIPT
+
 INDEX_HTML = r"""<!doctype html>
 <html lang="en">
 <head>
@@ -125,7 +127,7 @@ INDEX_HTML = r"""<!doctype html>
     /* App Shell wraps scrolling content above parallax layers */
     .app-shell {
       position: relative;
-      z-index: 1;
+      z-index: 2;
       min-height: 100vh;
       width: 100%;
       max-width: 100%;
@@ -1052,8 +1054,8 @@ INDEX_HTML = r"""<!doctype html>
       justify-content: center;
       padding: 28px 16px;
       position: relative;
-      z-index: 10;
-      background: radial-gradient(ellipse 60% 45% at 50% 0%, rgba(124, 58, 237, 0.14), transparent 72%), var(--bg);
+      z-index: 2;
+      background: transparent;
     }
     body.auth-locked #access-gate { display: flex; }
     .access-grid {
@@ -1067,7 +1069,7 @@ INDEX_HTML = r"""<!doctype html>
     .access-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
     .access-points li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; color: var(--text-secondary); }
     .access-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--violet); flex-shrink: 0; margin-top: 7px; }
-    .access-card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+    .access-card { background: rgba(14, 16, 23, 0.78); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(226, 232, 240, 0.15); border-radius: 14px; padding: 24px; box-shadow: 0 20px 56px rgba(0, 0, 0, 0.48); }
     .seg-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 9px; margin-bottom: 18px; }
     .seg-tab { border: none; border-radius: 6px; padding: 8px 12px; font-family: inherit; font-size: 13.5px; font-weight: 500; color: var(--text-muted); background: transparent; cursor: pointer; }
     .seg-tab[aria-selected="true"] { background: var(--bg-surface); color: var(--silver-light); }
@@ -1148,9 +1150,26 @@ INDEX_HTML = r"""<!doctype html>
       .px-layer, .hero-orbit, .hero-copy-col, .hero-panel, [data-parallax] { transform: none !important; }
       .reveal, .reveal.pre { opacity: 1 !important; transform: none !important; transition: none !important; }
     }
+__TUBES_CSS__
+    /* Frosted Dark-Glass Surfaces over 3D Tubes Backdrop */
+    .topbar { background: rgba(7, 8, 12, 0.74) !important; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+    .app-sidebar { background: rgba(11, 13, 20, 0.76); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+    .card, .kpi, .tool-card, .flow-card, .hero-banner, .workbench, .modal, .inspector-drawer, .user-popover {
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+    .card, .kpi, .tool-card, .flow-card { background: rgba(14, 16, 23, 0.74) !important; border-color: rgba(226, 232, 240, 0.14); }
+    .hero-banner { background: linear-gradient(155deg, rgba(16, 18, 28, 0.76), rgba(9, 11, 17, 0.80)) !important; }
+    .workbench { background: rgba(12, 14, 21, 0.76) !important; }
+    .modal, .inspector-drawer, .user-popover { background: rgba(12, 14, 21, 0.88) !important; }
+    footer { background: rgba(10, 12, 18, 0.78) !important; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    @media (max-width: 820px) {
+      .app-sidebar { background: rgba(12, 14, 21, 0.94) !important; }
+    }
   </style>
 </head>
 <body class="auth-locked">
+__TUBES_HTML__
   <!-- Strict Signed-Out Access Gate -->
   <section id="access-gate" aria-label="Sign in to KRICHVORA">
     <div class="access-grid">
@@ -1222,21 +1241,13 @@ INDEX_HTML = r"""<!doctype html>
       <a href="/privacy">Privacy Policy</a>
       <a href="/terms">Terms</a>
       <a href="/contact">Contact</a>
+      <span class="tubes-hint" title="Move cursor to steer tubes, click open background to shift colors">
+        <span class="tubes-swatches" data-tubes-swatches aria-hidden="true"></span>
+        <span>Click space for colors</span>
+      </span>
+      <button type="button" class="btn btn-outline btn-sm" data-tubes-toggle aria-pressed="true" onclick="window.__krichvoraTubes && window.__krichvoraTubes.toggle()" style="padding:4px 9px;font-size:11.5px;">3D: On</button>
     </footer>
   </section>
-
-  <!-- Subtle Multi-Layer Parallax Background -->
-  <div class="parallax-bg" aria-hidden="true">
-    <div class="px-layer px-glow" data-px-bg="0.08"></div>
-    <div class="px-layer px-grid" data-px-bg="0.16"></div>
-    <div class="px-layer px-orbits" data-px-bg="0.24">
-      <svg viewBox="0 0 980 520" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <ellipse cx="490" cy="260" rx="450" ry="150" stroke="rgba(203,213,225,0.12)" stroke-width="1"/>
-        <ellipse cx="490" cy="260" rx="340" ry="112" stroke="#8b5cf6" stroke-opacity="0.34" stroke-width="1.3"/>
-        <ellipse cx="490" cy="260" rx="220" ry="70" stroke="rgba(167,139,250,0.22)" stroke-width="1"/>
-      </svg>
-    </div>
-  </div>
 
   <div class="app-shell">
     <!-- Compact Top Bar -->
@@ -1252,6 +1263,7 @@ INDEX_HTML = r"""<!doctype html>
         <div class="ws-controls">
           <select id="ws-select" class="ws-select" onchange="onSwitchWorkspace()" aria-label="Active workspace"></select>
           <span class="badge" id="role-badge">owner</span>
+          <button class="btn btn-outline btn-sm" data-tubes-toggle aria-pressed="true" onclick="window.__krichvoraTubes && window.__krichvoraTubes.toggle()" title="Toggle 3D background effect">3D: On</button>
           <button class="btn btn-outline btn-sm" id="insp-toggle-btn" aria-label="Help and tool guide" onclick="toggleInspector()">? Guide</button>
           <button class="btn btn-outline btn-sm" onclick="openWsModal()">+ Workspace</button>
           <div class="user-menu-wrap">
@@ -3949,6 +3961,14 @@ INDEX_HTML = r"""<!doctype html>
 
     bootstrap();
   </script>
+__TUBES_SCRIPT__
 </body>
 </html>
 """
+
+INDEX_HTML = (
+    INDEX_HTML
+    .replace("__TUBES_CSS__", TUBES_CSS)
+    .replace("__TUBES_HTML__", TUBES_HTML)
+    .replace("__TUBES_SCRIPT__", TUBES_SCRIPT)
+)

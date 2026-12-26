@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import html
 
+from ui_effects import TUBES_CSS, TUBES_HTML, TUBES_SCRIPT
+
 
 def _review_badge(label: str = "Needs review") -> str:
     return f'<span class="review-tag">{html.escape(label)}</span>'
@@ -81,7 +83,11 @@ def _page_shell(title: str, active_path: str, subtitle: str, body_html: str) -> 
     a:hover {{ text-decoration: underline; }}
 
     .topbar {{
-      background: var(--surface);
+      position: relative;
+      z-index: 2;
+      background: rgba(14, 16, 23, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border);
       padding: 12px 20px;
       display: flex;
@@ -119,6 +125,8 @@ def _page_shell(title: str, active_path: str, subtitle: str, body_html: str) -> 
     .btn-link:hover {{ background: var(--accent-hover); text-decoration: none; }}
 
     main {{
+      position: relative;
+      z-index: 2;
       flex: 1;
       width: 100%;
       max-width: 820px;
@@ -138,10 +146,13 @@ def _page_shell(title: str, active_path: str, subtitle: str, body_html: str) -> 
       font-size: 15px;
     }}
     .doc-card {{
-      background: var(--surface);
-      border: 1px solid var(--border);
+      background: rgba(14, 16, 23, 0.80);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(226, 232, 240, 0.14);
       border-radius: var(--radius);
       padding: 28px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
     }}
     h2 {{
       margin: 28px 0 10px;
@@ -223,7 +234,7 @@ def _page_shell(title: str, active_path: str, subtitle: str, body_html: str) -> 
       border-radius: var(--radius-sm);
       padding: 14px 16px;
       margin-bottom: 10px;
-      background: var(--bg);
+      background: rgba(11, 13, 18, 0.72);
     }}
     .faq-item summary {{
       cursor: pointer;
@@ -244,8 +255,12 @@ def _page_shell(title: str, active_path: str, subtitle: str, body_html: str) -> 
     }}
 
     .site-footer {{
+      position: relative;
+      z-index: 2;
       border-top: 1px solid var(--border);
-      background: var(--surface);
+      background: rgba(14, 16, 23, 0.80);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       padding: 16px 20px;
       display: flex;
       align-items: center;
@@ -255,6 +270,18 @@ def _page_shell(title: str, active_path: str, subtitle: str, body_html: str) -> 
       font-size: 13px;
       color: var(--text-muted);
     }}
+    .btn-ghost-sm {{
+      background: rgba(24, 28, 40, 0.65);
+      color: var(--text-2);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }}
+    .btn-ghost-sm:hover {{ color: var(--text); border-color: var(--accent-hover); }}
     .footer-links {{
       display: flex;
       align-items: center;
@@ -271,15 +298,20 @@ def _page_shell(title: str, active_path: str, subtitle: str, body_html: str) -> 
       .topbar {{ padding: 10px 14px; }}
       .site-footer {{ padding: 14px; flex-direction: column; align-items: flex-start; }}
     }}
+{TUBES_CSS}
   </style>
 </head>
 <body>
+{TUBES_HTML}
   <header class="topbar">
     <a href="/" class="brand">
       <img src="/brand/krichvora-mark-dark.svg" alt="" width="24" height="24" />
       <span class="brand-name">KRICHVORA</span>
     </a>
-    <a href="/" class="btn-link">Sign in / Open app</a>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn-ghost-sm" data-tubes-toggle aria-pressed="true" onclick="window.__krichvoraTubes && window.__krichvoraTubes.toggle()">3D: On</button>
+      <a href="/" class="btn-link">Sign in / Open app</a>
+    </div>
   </header>
 
   <main>
@@ -296,6 +328,7 @@ def _page_shell(title: str, active_path: str, subtitle: str, body_html: str) -> 
       {footer_links}
     </nav>
   </footer>
+{TUBES_SCRIPT}
 </body>
 </html>
 """
@@ -324,7 +357,7 @@ def render_privacy_page() -> str:
 
     <h2>2. Browser Storage &amp; Cookies</h2>
     <ul>
-      <li><strong>Local storage:</strong> KRICHVORA stores only two functional keys in your browser: <code>kv_token</code> (your active session token) and <code>kv_ws</code> (your last selected workspace ID). Signing out removes both keys.</li>
+      <li><strong>Local storage:</strong> KRICHVORA stores only three functional keys in your browser: <code>kv_token</code> (your active session token), <code>kv_ws</code> (your last selected workspace ID), and <code>kv_tubes</code> (your optional 3D background on/off preference). Signing out removes session and workspace keys.</li>
       <li><strong>Cookies &amp; ads:</strong> KRICHVORA runs <strong>no analytics scripts</strong> and displays <strong>no advertisements</strong>. For standard email/password sign-in, no cookies are set. If optional Sign in with Google is enabled and used, short-lived, single-use <code>HttpOnly</code>, <code>SameSite=Lax</code> cookies (<code>kv_oauth_state</code>, <code>kv_oauth_handoff</code>, and <code>kv_google_link</code>) are used strictly to protect the sign-in and account-linking flow (60 seconds to 10 minutes) and cleared immediately after use.</li>
     </ul>
 
@@ -345,6 +378,11 @@ def render_privacy_page() -> str:
             <td><strong>Google Fonts</strong><br />(<code>fonts.googleapis.com</code>, <code>fonts.gstatic.com</code>)</td>
             <td>When loading the web app interface in your browser</td>
             <td>Standard browser request details (such as IP address and browser user-agent) to fetch the Inter font. {_review_badge("Self-host?")}</td>
+          </tr>
+          <tr>
+            <td><strong>jsDelivr CDN</strong><br />(<code>cdn.jsdelivr.net</code>)</td>
+            <td>When the optional 3D Tubes background is enabled (skipped when reduced motion is active or turned off)</td>
+            <td>Standard browser request details to fetch the <code>threejs-components</code> interactive visual script. {_review_badge("Self-host?")}</td>
           </tr>
           <tr>
             <td><strong>AI model provider</strong><br />(whichever key is configured: Google Gemini, Groq, OpenRouter, OpenAI, Anthropic — or local Ollama)</td>
