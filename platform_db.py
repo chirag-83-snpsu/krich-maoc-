@@ -479,6 +479,22 @@ def init_db() -> None:
                 now,
             )
 
+        # Rotate legacy default operator password if still present on an existing DB
+        _LEGACY_OPERATOR_PW = "krichvora-local-operator"
+        op_row = conn.execute(
+            "SELECT id, password_hash, salt FROM users WHERE LOWER(email) = ?",
+            ("operator@krichvora.local",),
+        ).fetchone()
+        if op_row and verify_password(_LEGACY_OPERATOR_PW, op_row["password_hash"], op_row["salt"]):
+            env_pw = os.getenv("KRICHVORA_OPERATOR_PASSWORD", "").strip()
+            replacement_pw = env_pw if (env_pw and env_pw != _LEGACY_OPERATOR_PW) else secrets.token_urlsafe(32)
+            new_hash, new_salt = hash_password(replacement_pw)
+            conn.execute(
+                "UPDATE users SET password_hash = ?, salt = ? WHERE id = ?",
+                (new_hash, new_salt, op_row["id"]),
+            )
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (op_row["id"],))
+
         # Ensure any newly added integrations exist in pre-existing workspaces
         ws_rows = conn.execute("SELECT id FROM workspaces").fetchall()
         now = _now()
