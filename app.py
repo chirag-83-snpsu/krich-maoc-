@@ -17,6 +17,9 @@ from __future__ import annotations
 import importlib
 import json
 import os
+import threading
+import time
+from collections import deque
 from pathlib import Path
 
 import uvicorn
@@ -324,14 +327,92 @@ async def api_auth_register(request: Request) -> JSONResponse:
         return JSONResponse({"error": str(exc)}, status_code=400)
 
 
+# ---------------------------------------------------------------------------
+# Failed-Login Rate Limiter (bounded in-memory sliding window)
+# ---------------------------------------------------------------------------
+
+_LOGIN_LOCK = threading.Lock()
+_LOGIN_FAILS: dict[str, deque[float]] = {}
+_LOGIN_MAX_KEYS = 4096
+
+
+def _login_limits() -> tuple[int, int]:
+    max_attempts = max(1, int(os.getenv("KRICHVORA_LOGIN_MAX_ATTEMPTS", "5")))
+    window_seconds = max(10, int(os.getenv("KRICHVORA_LOGIN_WINDOW_SECONDS", "300")))
+    return max_attempts, window_seconds
+
+
+def _prune_bucket(bucket: deque[float], cutoff: float) -> None:
+    while bucket and bucket[0] <= cutoff:
+        bucket.popleft()
+
+
+def _login_client_ip(request: Request) -> str:
+    # Use socket peer address (not spoofable X-Forwarded-For header).
+    return (request.client.host if request.client else "unknown").strip().lower()
+
+
+def _check_login_rate_limit(ip: str, email_norm: str) -> int | None:
+    """Return Retry-After seconds if blocked, else None."""
+    max_attempts, window_s = _login_limits()
+    ip_cap = max_attempts * 3
+    now = time.monotonic()
+    cutoff = now - window_s
+    keys = [(f"pair:{ip}:{email_norm}", max_attempts), (f"ip:{ip}", ip_cap)]
+    with _LOGIN_LOCK:
+        for k, limit in keys:
+            dq = _LOGIN_FAILS.get(k)
+            if not dq:
+                continue
+            _prune_bucket(dq, cutoff)
+            if not dq:
+                _LOGIN_FAILS.pop(k, None)
+                continue
+            if len(dq) >= limit:
+                return max(1, int(window_s - (now - dq[0])) + 1)
+    return None
+
+
+def _record_login_failure(ip: str, email_norm: str) -> None:
+    _, window_s = _login_limits()
+    now = time.monotonic()
+    cutoff = now - window_s
+    with _LOGIN_LOCK:
+        if len(_LOGIN_FAILS) > _LOGIN_MAX_KEYS:
+            stale = [k for k, dq in _LOGIN_FAILS.items() if not dq or dq[-1] <= cutoff]
+            for k in stale:
+                _LOGIN_FAILS.pop(k, None)
+        for k in (f"pair:{ip}:{email_norm}", f"ip:{ip}"):
+            dq = _LOGIN_FAILS.setdefault(k, deque())
+            _prune_bucket(dq, cutoff)
+            dq.append(now)
+
+
+def _clear_login_failures(ip: str, email_norm: str) -> None:
+    with _LOGIN_LOCK:
+        _LOGIN_FAILS.pop(f"pair:{ip}:{email_norm}", None)
+
+
 async def api_auth_login(request: Request) -> JSONResponse:
     data, bad = await _json_body(request)
     if bad:
         return bad
+    email_raw = str(data.get("email", ""))
+    email_norm = email_raw.strip().lower()
+    client_ip = _login_client_ip(request)
+    retry_after = _check_login_rate_limit(client_ip, email_norm)
+    if retry_after is not None:
+        return JSONResponse(
+            {"error": "Too many failed sign-in attempts. Please wait a few minutes and try again."},
+            status_code=429,
+            headers={"Retry-After": str(retry_after)},
+        )
     try:
-        res = login_user(str(data.get("email", "")), str(data.get("password", "")))
+        res = login_user(email_raw, str(data.get("password", "")))
+        _clear_login_failures(client_ip, email_norm)
         return JSONResponse(res)
     except ValueError as exc:
+        _record_login_failure(client_ip, email_norm)
         return JSONResponse({"error": str(exc)}, status_code=401)
 
 

@@ -253,7 +253,32 @@ def run_phase4_suite() -> None:
                 op_h = {"Authorization": f"Bearer {op_login.json()['token']}"}
                 op_ws_ids = [w["id"] for w in c.get("/api/workspaces", headers=op_h).json()["workspaces"]]
                 assert priv_ws not in op_ws_ids, "Operator must NOT see unrelated users' private workspaces!"
-            print("OK [11/11] Cross-user isolation (workspaces, missions, docs, threads, HITL resume, all 3 memory stores, env operator pw)")
+            print("OK [11/12] Cross-user isolation (workspaces, missions, docs, threads, HITL resume, all 3 memory stores, env operator pw)")
+
+            # 12. Failed-login rate limiting (5 failures -> 429 with Retry-After, reset on success, other email unaffected)
+            with tempfile.TemporaryDirectory() as tmp3:
+                os.environ["KRICHVORA_DB_PATH"] = str(Path(tmp3) / "rl_test.db")
+                platform_db.init_db()
+                app_mod._LOGIN_FAILS.clear()
+                assert c.post("/api/auth/register", json={"name": "RL Target", "email": "rl-target@test.local", "password": "correct-password-1"}).status_code == 201
+                assert c.post("/api/auth/register", json={"name": "RL Other", "email": "rl-other@test.local", "password": "other-password-1"}).status_code == 201
+                for i in range(5):
+                    rf = c.post("/api/auth/login", json={"email": "rl-target@test.local", "password": f"wrong-{i}"})
+                    assert rf.status_code == 401, f"Attempt {i+1} expected 401, got {rf.status_code}"
+                r_locked = c.post("/api/auth/login", json={"email": "rl-target@test.local", "password": "correct-password-1"})
+                assert r_locked.status_code == 429, f"Expected 429 after 5 failures, got {r_locked.status_code}"
+                assert int(r_locked.headers.get("retry-after", "0")) >= 1, "Missing Retry-After header on 429"
+                # Different email can still sign in cleanly
+                r_other = c.post("/api/auth/login", json={"email": "rl-other@test.local", "password": "other-password-1"})
+                assert r_other.status_code == 200, f"Unrelated email should not be locked out, got {r_other.status_code}"
+                # Reset clears bucket and allows valid login
+                app_mod._LOGIN_FAILS.clear()
+                for _ in range(2):
+                    assert c.post("/api/auth/login", json={"email": "rl-target@test.local", "password": "wrong"}).status_code == 401
+                assert c.post("/api/auth/login", json={"email": "rl-target@test.local", "password": "correct-password-1"}).status_code == 200
+                for _ in range(5):
+                    assert c.post("/api/auth/login", json={"email": "rl-target@test.local", "password": "wrong"}).status_code == 401
+            print("OK [12/12] Failed-login rate limiting (429 + Retry-After, reset on success, other email unaffected)")
     finally:
         for k, v in old_env.items():
             if v is None:
