@@ -1190,6 +1190,30 @@ INDEX_HTML = r"""<!doctype html>
           </div>
           <button type="submit" class="btn btn-accent" id="gate-submit-btn" style="width:100%;padding:10px 14px;">Sign in</button>
         </form>
+        <div id="gate-google-wrap" style="display:none;margin-top:14px;">
+          <div style="display:flex;align-items:center;gap:10px;margin:0 0 12px;color:var(--text-muted);font-size:12px;">
+            <span style="flex:1;height:1px;background:var(--border);"></span>
+            <span>or</span>
+            <span style="flex:1;height:1px;background:var(--border);"></span>
+          </div>
+          <a href="/api/auth/google/start" class="btn btn-outline" id="gate-google-btn" style="width:100%;padding:10px 14px;justify-content:center;gap:9px;text-decoration:none;">
+            <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/>
+            </svg>
+            <span>Continue with Google</span>
+          </a>
+        </div>
+        <form id="gate-link-form" onsubmit="submitGoogleLinkConfirm(event)" style="display:none;" novalidate>
+          <p id="gate-link-copy" style="margin:0 0 12px;font-size:13px;color:var(--text-secondary);line-height:1.5;"></p>
+          <div style="margin-bottom:14px;">
+            <label class="fl" for="gate-link-pw">Existing account password</label>
+            <input id="gate-link-pw" type="password" autocomplete="current-password" placeholder="Enter your password to confirm link" required />
+          </div>
+          <div class="row" style="gap:8px;">
+            <button type="submit" class="btn btn-accent" id="gate-link-submit" style="flex:1;padding:10px 14px;">Link &amp; sign in</button>
+            <button type="button" class="btn btn-outline" onclick="cancelGoogleLink()">Cancel</button>
+          </div>
+        </form>
       </div>
     </div>
     <footer class="access-footer" aria-label="Public information">
@@ -2562,6 +2586,7 @@ INDEX_HTML = r"""<!doctype html>
       document.body.classList.add('auth-locked');
       setGateMode('login');
       setGateAlert(kind, msg);
+      initGoogleGateState();
     }
     async function submitGateAuth(ev) {
       ev.preventDefault();
@@ -3055,12 +3080,120 @@ INDEX_HTML = r"""<!doctype html>
       });
     }
 
+    const GOOGLE_ERROR_COPY = {
+      cancelled: 'Google sign-in was cancelled.',
+      invalid_state: 'Your sign-in session expired. Please try again.',
+      missing_code: 'Google sign-in could not be completed. Please try again.',
+      unverified_email: 'Your Google account email must be verified before signing in.',
+      google_failed: 'Sign in with Google failed. Please try again.',
+      unavailable: 'Sign in with Google is not configured on this server.',
+    };
+    async function initGoogleGateState() {
+      try {
+        const pr = await fetch('/api/auth/providers');
+        if (pr.ok) {
+          const pd = await pr.json();
+          const wrap = document.getElementById('gate-google-wrap');
+          if (wrap) wrap.style.display = pd?.google?.enabled ? 'block' : 'none';
+        }
+      } catch {}
+    }
+    function showGoogleLinkCard(info) {
+      document.getElementById('gate-form').style.display = 'none';
+      document.getElementById('gate-google-wrap').style.display = 'none';
+      document.getElementById('gate-title').textContent = 'Link Google account';
+      document.getElementById('gate-sub').textContent = 'Confirm your password before connecting sign-in methods.';
+      document.getElementById('gate-link-copy').textContent = `An account for ${info.email} already exists. Enter your existing password to link Sign in with Google, or cancel.`;
+      document.getElementById('gate-link-form').style.display = 'block';
+      document.getElementById('gate-link-pw').value = '';
+      document.getElementById('gate-link-pw').focus();
+    }
+    function hideGoogleLinkCard() {
+      document.getElementById('gate-link-form').style.display = 'none';
+      document.getElementById('gate-form').style.display = 'block';
+      setGateMode('login');
+      initGoogleGateState();
+    }
+    async function submitGoogleLinkConfirm(ev) {
+      ev.preventDefault();
+      const pw = document.getElementById('gate-link-pw').value;
+      if (!pw) { setGateAlert('err', 'Please enter your existing password.'); return; }
+      const btn = document.getElementById('gate-link-submit');
+      btn.disabled = true; btn.textContent = 'Linking…';
+      setGateAlert('', '');
+      try {
+        const resp = await fetch('/api/auth/google/link-confirm', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pw }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.error || 'Could not link account.');
+        AUTH_TOKEN = data.token; ACTIVE_WS = data.active_workspace_id || '';
+        CURRENT_USER = data.user || null;
+        localStorage.setItem('kv_token', AUTH_TOKEN);
+        if (ACTIVE_WS) localStorage.setItem('kv_ws', ACTIVE_WS);
+        hideGoogleLinkCard();
+        await bootstrap();
+        toast('Google account linked and signed in.');
+      } catch (e) { setGateAlert('err', e.message); }
+      finally { btn.disabled = false; btn.textContent = 'Link & sign in'; }
+    }
+    async function cancelGoogleLink() {
+      try { await fetch('/api/auth/google/link-cancel', { method: 'POST' }); } catch {}
+      hideGoogleLinkCard();
+      setGateAlert('warn', 'Google account linking cancelled.');
+    }
+
     async function bootstrap() {
       renderOverviewTools();
       labelForms();
       syncTopbarHeight();
+      const qs = new URLSearchParams(window.location.search);
+      const authParam = qs.get('auth');
+      const authErr = qs.get('auth_error');
+      if (authParam || authErr) {
+        history.replaceState(null, '', window.location.pathname + window.location.hash);
+      }
+      if (authParam === 'google') {
+        try {
+          const ex = await fetch('/api/auth/google/exchange', { method: 'POST' });
+          const exData = await ex.json().catch(() => ({}));
+          if (ex.ok && exData.token) {
+            AUTH_TOKEN = exData.token; ACTIVE_WS = exData.active_workspace_id || '';
+            CURRENT_USER = exData.user || null;
+            localStorage.setItem('kv_token', AUTH_TOKEN);
+            if (ACTIVE_WS) localStorage.setItem('kv_ws', ACTIVE_WS);
+          } else {
+            document.body.classList.add('auth-locked');
+            await initGoogleGateState();
+            setGateAlert('err', exData.error || 'Sign in with Google failed.');
+            return;
+          }
+        } catch {
+          document.body.classList.add('auth-locked');
+          await initGoogleGateState();
+          setGateAlert('err', 'Sign in with Google failed.');
+          return;
+        }
+      } else if (authParam === 'link_required') {
+        document.body.classList.add('auth-locked');
+        try {
+          const lr = await fetch('/api/auth/google/pending-link');
+          const ld = await lr.json().catch(() => ({}));
+          if (ld && ld.pending) { showGoogleLinkCard(ld); return; }
+        } catch {}
+        await initGoogleGateState();
+        setGateAlert('warn', 'Link request expired. Please try Sign in with Google again.');
+        return;
+      } else if (authErr) {
+        document.body.classList.add('auth-locked');
+        await initGoogleGateState();
+        setGateAlert('err', GOOGLE_ERROR_COPY[authErr] || 'Sign in with Google failed.');
+        return;
+      }
       if (!AUTH_TOKEN) {
         document.body.classList.add('auth-locked');
+        await initGoogleGateState();
         return;
       }
       let wsData;

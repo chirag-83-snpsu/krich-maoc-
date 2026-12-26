@@ -354,6 +354,45 @@ def init_db() -> None:
                 content TEXT NOT NULL,
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS oauth_accounts (
+                provider TEXT NOT NULL,
+                provider_sub TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                provider_email TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                last_login_at TEXT NOT NULL,
+                PRIMARY KEY (provider, provider_sub),
+                UNIQUE (user_id, provider),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS oauth_states (
+                state_hash TEXT PRIMARY KEY,
+                nonce TEXT NOT NULL,
+                code_verifier TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS oauth_pending_links (
+                token_hash TEXT PRIMARY KEY,
+                provider TEXT NOT NULL,
+                provider_sub TEXT NOT NULL,
+                provider_email TEXT NOT NULL,
+                provider_name TEXT NOT NULL,
+                target_user_id TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (target_user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS oauth_handoffs (
+                token_hash TEXT PRIMARY KEY,
+                session_token TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
             """
         )
 
@@ -651,7 +690,7 @@ def login_user(email: str, password: str) -> dict[str, Any]:
     email_norm = email.strip().lower()
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM users WHERE email = ?", (email_norm,)).fetchone()
-        if not row or not verify_password(password, row["password_hash"], row["salt"]):
+        if not row or not row["password_hash"] or not row["salt"] or not verify_password(password, row["password_hash"], row["salt"]):
             raise ValueError("Invalid email or password.")
         ws_row = conn.execute(
             "SELECT workspace_id FROM members WHERE email = ? ORDER BY created_at ASC LIMIT 1",
@@ -669,6 +708,261 @@ def login_user(email: str, password: str) -> dict[str, Any]:
         "user": {"id": row["id"], "email": row["email"], "name": row["name"]},
         "active_workspace_id": active_ws,
     }
+
+
+def _sha256_hex(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _issue_session_conn(conn: sqlite3.Connection, user_id: str, user_email: str, user_name: str, preferred_ws: str = "") -> dict[str, Any]:
+    active_ws = preferred_ws
+    if not active_ws:
+        ws_row = conn.execute(
+            "SELECT workspace_id FROM members WHERE LOWER(email) = ? ORDER BY created_at ASC LIMIT 1",
+            (user_email.lower().strip(),),
+        ).fetchone()
+        active_ws = ws_row["workspace_id"] if ws_row else ""
+    now = _now()
+    token = secrets.token_urlsafe(32)
+    expires = (datetime.now() + timedelta(days=7)).isoformat(timespec="seconds")
+    conn.execute(
+        "INSERT INTO sessions (token, user_id, active_workspace_id, expires_at, created_at) VALUES (?,?,?,?,?)",
+        (token, user_id, active_ws, expires, now),
+    )
+    return {
+        "token": token,
+        "user": {"id": user_id, "email": user_email, "name": user_name},
+        "active_workspace_id": active_ws,
+    }
+
+
+def store_oauth_state(raw_state: str, nonce: str, code_verifier: str, ttl_seconds: int = 600) -> None:
+    now = _now()
+    expires = (datetime.now() + timedelta(seconds=ttl_seconds)).isoformat(timespec="seconds")
+    state_hash = _sha256_hex(raw_state)
+    with get_conn() as conn:
+        conn.execute("DELETE FROM oauth_states WHERE expires_at <= ?", (now,))
+        conn.execute(
+            "INSERT INTO oauth_states (state_hash, nonce, code_verifier, expires_at, created_at) VALUES (?,?,?,?,?)",
+            (state_hash, nonce, code_verifier, expires, now),
+        )
+
+
+def consume_oauth_state(raw_state: str) -> dict[str, str] | None:
+    if not raw_state:
+        return None
+    now = _now()
+    state_hash = _sha256_hex(raw_state)
+    with get_conn() as conn:
+        conn.execute("DELETE FROM oauth_states WHERE expires_at <= ?", (now,))
+        row = conn.execute(
+            "SELECT nonce, code_verifier, expires_at FROM oauth_states WHERE state_hash = ?",
+            (state_hash,),
+        ).fetchone()
+        if not row:
+            return None
+        conn.execute("DELETE FROM oauth_states WHERE state_hash = ?", (state_hash,))
+        if row["expires_at"] <= now:
+            return None
+        return {"nonce": row["nonce"], "code_verifier": row["code_verifier"]}
+
+
+def create_oauth_handoff(session_token: str, ttl_seconds: int = 60) -> str:
+    raw = secrets.token_urlsafe(32)
+    now = _now()
+    expires = (datetime.now() + timedelta(seconds=ttl_seconds)).isoformat(timespec="seconds")
+    with get_conn() as conn:
+        conn.execute("DELETE FROM oauth_handoffs WHERE expires_at <= ?", (now,))
+        conn.execute(
+            "INSERT INTO oauth_handoffs (token_hash, session_token, expires_at, created_at) VALUES (?,?,?,?)",
+            (_sha256_hex(raw), session_token, expires, now),
+        )
+    return raw
+
+
+def consume_oauth_handoff(raw_token: str | None) -> dict[str, Any] | None:
+    if not raw_token:
+        return None
+    now = _now()
+    token_hash = _sha256_hex(raw_token)
+    with get_conn() as conn:
+        conn.execute("DELETE FROM oauth_handoffs WHERE expires_at <= ?", (now,))
+        row = conn.execute(
+            "SELECT session_token, expires_at FROM oauth_handoffs WHERE token_hash = ?",
+            (token_hash,),
+        ).fetchone()
+        if not row:
+            return None
+        conn.execute("DELETE FROM oauth_handoffs WHERE token_hash = ?", (token_hash,))
+        if row["expires_at"] <= now:
+            return None
+        sess = conn.execute(
+            """SELECT s.token, s.active_workspace_id, s.expires_at, u.id, u.email, u.name
+               FROM sessions s JOIN users u ON s.user_id = u.id WHERE s.token = ?""",
+            (row["session_token"],),
+        ).fetchone()
+        if not sess or sess["expires_at"] <= now:
+            return None
+        return {
+            "token": sess["token"],
+            "user": {"id": sess["id"], "email": sess["email"], "name": sess["name"]},
+            "active_workspace_id": sess["active_workspace_id"],
+        }
+
+
+def resolve_google_identity(sub: str, email: str, name: str) -> dict[str, Any]:
+    """Identify user strictly by Google 'sub'; never auto-link existing email accounts.
+
+    Returns:
+      - {"status": "authenticated", "session": {...}, "is_new": bool}
+      - {"status": "link_required", "link_token": str, "email": str, "name": str}
+    """
+    sub_clean = (sub or "").strip()
+    email_norm = (email or "").strip().lower()
+    display_name = (name or "").strip() or (email_norm.split("@")[0] if "@" in email_norm else "User")
+    if not sub_clean or "@" not in email_norm:
+        raise ValueError("Invalid Google identity claims.")
+
+    now = _now()
+    with get_conn() as conn:
+        conn.execute("DELETE FROM oauth_pending_links WHERE expires_at <= ?", (now,))
+
+        # 1. Returning Google user: look up SOLELY by (provider='google', provider_sub)
+        linked = conn.execute(
+            """SELECT u.id, u.email, u.name
+               FROM oauth_accounts oa JOIN users u ON oa.user_id = u.id
+               WHERE oa.provider = 'google' AND oa.provider_sub = ?""",
+            (sub_clean,),
+        ).fetchone()
+        if linked:
+            conn.execute(
+                "UPDATE oauth_accounts SET provider_email = ?, last_login_at = ? WHERE provider = 'google' AND provider_sub = ?",
+                (email_norm, now, sub_clean),
+            )
+            sess = _issue_session_conn(conn, linked["id"], linked["email"], linked["name"])
+            return {"status": "authenticated", "session": sess, "is_new": False}
+
+        # 2. Existing local account with same email: NEVER auto-link! Require confirmation.
+        existing_user = conn.execute(
+            "SELECT id, email, name FROM users WHERE LOWER(email) = ?",
+            (email_norm,),
+        ).fetchone()
+        if existing_user:
+            raw_link = secrets.token_urlsafe(32)
+            expires = (datetime.now() + timedelta(seconds=600)).isoformat(timespec="seconds")
+            conn.execute(
+                """INSERT INTO oauth_pending_links
+                   (token_hash, provider, provider_sub, provider_email, provider_name, target_user_id, expires_at, created_at)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                (_sha256_hex(raw_link), "google", sub_clean, email_norm, display_name, existing_user["id"], expires, now),
+            )
+            return {"status": "link_required", "link_token": raw_link, "email": existing_user["email"], "name": display_name}
+
+        # 3. Brand-new Google user: create user (no password) + private individual workspace
+        uid = f"user-{uuid.uuid4().hex[:10]}"
+        conn.execute(
+            "INSERT INTO users (id, email, name, password_hash, salt, created_at) VALUES (?,?,?,?,?,?)",
+            (uid, email_norm, display_name, "", "", now),
+        )
+        conn.execute(
+            "INSERT INTO oauth_accounts (provider, provider_sub, user_id, provider_email, created_at, last_login_at) VALUES (?,?,?,?,?,?)",
+            ("google", sub_clean, uid, email_norm, now, now),
+        )
+        ws_id = f"ws-{uuid.uuid4().hex[:8]}"
+        default_policy = json.dumps({"primary_provider": "auto", "primary_model": "", "fallback_enabled": True, "require_approval_for_external": True})
+        conn.execute(
+            "INSERT INTO workspaces (id, name, type, description, model_policy_json, created_by, created_at) VALUES (?,?,?,?,?,?,?)",
+            (ws_id, f"{display_name}'s Workspace", "individual", "Private individual workspace.", default_policy, uid, now),
+        )
+        conn.execute(
+            "INSERT INTO members (id, workspace_id, user_id, name, email, role, status, created_at) VALUES (?,?,?,?,?,?,?,?)",
+            (f"mem-{uuid.uuid4().hex[:10]}", ws_id, uid, display_name, email_norm, "owner", "active", now),
+        )
+        _seed_integrations(conn, ws_id, now)
+        log_audit_conn(
+            conn,
+            ws_id,
+            email_norm,
+            "owner",
+            "workspace.initialized",
+            "workspace",
+            ws_id,
+            {"provider": "google"},
+            now,
+        )
+        sess = _issue_session_conn(conn, uid, email_norm, display_name, preferred_ws=ws_id)
+        return {"status": "authenticated", "session": sess, "is_new": True}
+
+
+def get_pending_google_link(raw_token: str | None) -> dict[str, Any] | None:
+    if not raw_token:
+        return None
+    now = _now()
+    with get_conn() as conn:
+        conn.execute("DELETE FROM oauth_pending_links WHERE expires_at <= ?", (now,))
+        row = conn.execute(
+            "SELECT provider_email, provider_name, expires_at FROM oauth_pending_links WHERE token_hash = ? AND provider = 'google'",
+            (_sha256_hex(raw_token),),
+        ).fetchone()
+        if not row or row["expires_at"] <= now:
+            return None
+        return {"pending": True, "email": row["provider_email"], "name": row["provider_name"], "expires_at": row["expires_at"]}
+
+
+def cancel_pending_google_link(raw_token: str | None) -> bool:
+    if not raw_token:
+        return False
+    with get_conn() as conn:
+        cur = conn.execute("DELETE FROM oauth_pending_links WHERE token_hash = ?", (_sha256_hex(raw_token),))
+        return cur.rowcount > 0
+
+
+def confirm_google_link(raw_token: str | None, password: str) -> dict[str, Any]:
+    """Verify existing account password, link Google 'sub', delete pending link, and issue session."""
+    if not raw_token:
+        raise ValueError("No pending Google account link found.")
+    now = _now()
+    token_hash = _sha256_hex(raw_token)
+    with get_conn() as conn:
+        conn.execute("DELETE FROM oauth_pending_links WHERE expires_at <= ?", (now,))
+        link_row = conn.execute(
+            "SELECT * FROM oauth_pending_links WHERE token_hash = ? AND provider = 'google'",
+            (token_hash,),
+        ).fetchone()
+        if not link_row or link_row["expires_at"] <= now:
+            raise ValueError("This link request expired. Please start Sign in with Google again.")
+
+        user = conn.execute("SELECT * FROM users WHERE id = ?", (link_row["target_user_id"],)).fetchone()
+        if not user or not user["password_hash"] or not user["salt"]:
+            raise ValueError("Cannot verify this account with a password.")
+        if not verify_password(password, user["password_hash"], user["salt"]):
+            raise PermissionError("Incorrect password.")
+
+        # Prevent stealing a Google sub already linked to another user
+        already_sub = conn.execute(
+            "SELECT user_id FROM oauth_accounts WHERE provider = 'google' AND provider_sub = ?",
+            (link_row["provider_sub"],),
+        ).fetchone()
+        if already_sub and already_sub["user_id"] != user["id"]:
+            conn.execute("DELETE FROM oauth_pending_links WHERE token_hash = ?", (token_hash,))
+            raise ValueError("This Google account is already linked to a different user.")
+
+        already_user = conn.execute(
+            "SELECT provider_sub FROM oauth_accounts WHERE user_id = ? AND provider = 'google'",
+            (user["id"],),
+        ).fetchone()
+        if already_user and already_user["provider_sub"] != link_row["provider_sub"]:
+            conn.execute("DELETE FROM oauth_pending_links WHERE token_hash = ?", (token_hash,))
+            raise ValueError("This account is already linked to a different Google account.")
+
+        conn.execute(
+            """INSERT OR REPLACE INTO oauth_accounts
+               (provider, provider_sub, user_id, provider_email, created_at, last_login_at)
+               VALUES ('google', ?, ?, ?, ?, ?)""",
+            (link_row["provider_sub"], user["id"], link_row["provider_email"], now, now),
+        )
+        conn.execute("DELETE FROM oauth_pending_links WHERE token_hash = ?", (token_hash,))
+        return _issue_session_conn(conn, user["id"], user["email"], user["name"])
 
 
 def revoke_session(token: str | None) -> bool:

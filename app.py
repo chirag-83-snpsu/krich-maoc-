@@ -14,9 +14,11 @@ Clean Starlette + Uvicorn backend exposing:
 
 from __future__ import annotations
 
+import hmac
 import importlib
 import json
 import os
+import secrets
 import threading
 import time
 from collections import deque
@@ -28,10 +30,22 @@ from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 from app_ui import INDEX_HTML
+from google_auth import (
+    HANDOFF_COOKIE,
+    LINK_COOKIE,
+    STATE_COOKIE,
+    build_authorization_url,
+    exchange_code_for_tokens,
+    generate_pkce_pair,
+    is_google_auth_enabled,
+    is_https_request,
+    resolve_redirect_uri,
+    verify_google_id_token,
+)
 from knowledge_loader import load_pack_into_workspace
 from public_pages import (
     render_about_faq_page,
@@ -44,11 +58,17 @@ from platform_db import (
     READY_MADE_AGENTS,
     add_knowledge_doc,
     add_member,
+    cancel_pending_google_link,
+    confirm_google_link,
+    consume_oauth_handoff,
+    consume_oauth_state,
     create_custom_agent,
+    create_oauth_handoff,
     create_workspace,
     delete_custom_agent,
     delete_knowledge_doc,
     get_mission,
+    get_pending_google_link,
     get_workspace,
     get_workspace_analytics,
     is_integration_connected,
@@ -63,10 +83,12 @@ from platform_db import (
     login_user,
     register_user,
     remove_member,
+    resolve_google_identity,
     resolve_session,
     revoke_session,
     search_workspace_knowledge,
     set_integration_status,
+    store_oauth_state,
     update_member_role,
     update_model_policy,
 )
@@ -420,6 +442,157 @@ async def api_auth_logout(request: Request) -> JSONResponse:
     ctx = _get_ctx(request)
     revoked = revoke_session(ctx.get("token"))
     return JSONResponse({"ok": True, "revoked": revoked})
+
+
+async def api_auth_providers(request: Request) -> JSONResponse:
+    return JSONResponse({"google": {"enabled": is_google_auth_enabled()}})
+
+
+def _oauth_error_redirect(code: str) -> RedirectResponse:
+    resp = RedirectResponse(url=f"/?auth_error={code}", status_code=302)
+    resp.delete_cookie(STATE_COOKIE, path="/")
+    return resp
+
+
+async def api_auth_google_start(request: Request) -> Response:
+    if not is_google_auth_enabled():
+        return JSONResponse({"error": "Sign in with Google is not configured on this server."}, status_code=503)
+    state = secrets.token_urlsafe(32)
+    nonce = secrets.token_urlsafe(32)
+    code_verifier, code_challenge = generate_pkce_pair()
+    redirect_uri = resolve_redirect_uri(request)
+    store_oauth_state(state, nonce, code_verifier, ttl_seconds=600)
+    auth_url = build_authorization_url(redirect_uri, state, nonce, code_challenge)
+    resp = RedirectResponse(url=auth_url, status_code=302)
+    resp.set_cookie(
+        STATE_COOKIE,
+        state,
+        max_age=600,
+        httponly=True,
+        samesite="lax",
+        secure=is_https_request(request),
+        path="/",
+    )
+    return resp
+
+
+async def api_auth_google_callback(request: Request) -> RedirectResponse:
+    if not is_google_auth_enabled():
+        return _oauth_error_redirect("unavailable")
+    if request.query_params.get("error"):
+        return _oauth_error_redirect("cancelled")
+
+    query_state = (request.query_params.get("state") or "").strip()
+    cookie_state = (request.cookies.get(STATE_COOKIE) or "").strip()
+    if not query_state or not cookie_state or not hmac.compare_digest(query_state, cookie_state):
+        return _oauth_error_redirect("invalid_state")
+
+    stored = consume_oauth_state(query_state)
+    if not stored:
+        return _oauth_error_redirect("invalid_state")
+
+    code = (request.query_params.get("code") or "").strip()
+    if not code:
+        return _oauth_error_redirect("missing_code")
+
+    redirect_uri = resolve_redirect_uri(request)
+    secure_cookie = is_https_request(request)
+    try:
+        tokens = exchange_code_for_tokens(code, redirect_uri, stored["code_verifier"])
+        claims = verify_google_id_token(tokens["id_token"], expected_nonce=stored["nonce"])
+        outcome = resolve_google_identity(claims["sub"], claims["email"], claims["name"])
+    except PermissionError:
+        return _oauth_error_redirect("unverified_email")
+    except Exception:
+        return _oauth_error_redirect("google_failed")
+
+    if outcome["status"] == "link_required":
+        resp = RedirectResponse(url="/?auth=link_required", status_code=302)
+        resp.delete_cookie(STATE_COOKIE, path="/")
+        resp.set_cookie(
+            LINK_COOKIE,
+            outcome["link_token"],
+            max_age=600,
+            httponly=True,
+            samesite="lax",
+            secure=secure_cookie,
+            path="/",
+        )
+        return resp
+
+    handoff = create_oauth_handoff(outcome["session"]["token"], ttl_seconds=60)
+    resp = RedirectResponse(url="/?auth=google", status_code=302)
+    resp.delete_cookie(STATE_COOKIE, path="/")
+    resp.set_cookie(
+        HANDOFF_COOKIE,
+        handoff,
+        max_age=60,
+        httponly=True,
+        samesite="lax",
+        secure=secure_cookie,
+        path="/",
+    )
+    return resp
+
+
+async def api_auth_google_exchange(request: Request) -> JSONResponse:
+    raw = request.cookies.get(HANDOFF_COOKIE)
+    sess = consume_oauth_handoff(raw)
+    if not sess:
+        resp = JSONResponse({"error": "Sign-in link expired or already used."}, status_code=401)
+        resp.delete_cookie(HANDOFF_COOKIE, path="/")
+        return resp
+    resp = JSONResponse(sess)
+    resp.delete_cookie(HANDOFF_COOKIE, path="/")
+    return resp
+
+
+async def api_auth_google_pending_link(request: Request) -> JSONResponse:
+    info = get_pending_google_link(request.cookies.get(LINK_COOKIE))
+    if not info:
+        return JSONResponse({"pending": False})
+    return JSONResponse(info)
+
+
+async def api_auth_google_link_confirm(request: Request) -> JSONResponse:
+    raw_link = request.cookies.get(LINK_COOKIE)
+    pending = get_pending_google_link(raw_link)
+    if not pending:
+        resp = JSONResponse({"error": "No pending Google account link found."}, status_code=400)
+        resp.delete_cookie(LINK_COOKIE, path="/")
+        return resp
+    data, bad = await _json_body(request)
+    if bad:
+        return bad
+    email_norm = pending["email"].strip().lower()
+    client_ip = _login_client_ip(request)
+    retry_after = _check_login_rate_limit(client_ip, email_norm)
+    if retry_after is not None:
+        return JSONResponse(
+            {"error": "Too many failed attempts. Please wait a few minutes and try again."},
+            status_code=429,
+            headers={"Retry-After": str(retry_after)},
+        )
+    try:
+        sess = confirm_google_link(raw_link, str(data.get("password", "")))
+        _clear_login_failures(client_ip, email_norm)
+        resp = JSONResponse(sess)
+        resp.delete_cookie(LINK_COOKIE, path="/")
+        return resp
+    except PermissionError as exc:
+        _record_login_failure(client_ip, email_norm)
+        return JSONResponse({"error": str(exc)}, status_code=401)
+    except ValueError as exc:
+        resp = JSONResponse({"error": str(exc)}, status_code=400)
+        resp.delete_cookie(LINK_COOKIE, path="/")
+        return resp
+
+
+async def api_auth_google_link_cancel(request: Request) -> JSONResponse:
+    cancelled = cancel_pending_google_link(request.cookies.get(LINK_COOKIE))
+    resp = JSONResponse({"ok": True, "cancelled": cancelled})
+    resp.delete_cookie(LINK_COOKIE, path="/")
+    return resp
 
 
 async def api_workspaces_list(request: Request) -> JSONResponse:
@@ -1206,9 +1379,16 @@ app = Starlette(
         Route("/api/status", api_status),
         Route("/api/capabilities", api_capabilities),
         # Auth & Workspaces (FR-01, FR-02, FR-06)
+        Route("/api/auth/providers", api_auth_providers),
         Route("/api/auth/register", api_auth_register, methods=["POST"]),
         Route("/api/auth/login", api_auth_login, methods=["POST"]),
         Route("/api/auth/logout", api_auth_logout, methods=["DELETE"]),
+        Route("/api/auth/google/start", api_auth_google_start),
+        Route("/api/auth/google/callback", api_auth_google_callback),
+        Route("/api/auth/google/exchange", api_auth_google_exchange, methods=["POST"]),
+        Route("/api/auth/google/pending-link", api_auth_google_pending_link),
+        Route("/api/auth/google/link-confirm", api_auth_google_link_confirm, methods=["POST"]),
+        Route("/api/auth/google/link-cancel", api_auth_google_link_cancel, methods=["POST"]),
         Route("/api/workspaces", api_workspaces_list),
         Route("/api/workspaces", api_workspaces_create, methods=["POST"]),
         Route("/api/workspaces/policy", api_workspace_policy, methods=["PATCH"]),

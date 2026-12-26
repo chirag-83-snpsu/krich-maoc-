@@ -314,7 +314,7 @@ def render_privacy_page() -> str:
     <h2>1. Information We Store</h2>
     <p>When you register or use KRICHVORA, the application stores the following records in its server-side SQLite database:</p>
     <ul>
-      <li><strong>Account information:</strong> your name, email address, account creation timestamp, and a salted <code>scrypt</code> password hash (plaintext passwords are never stored).</li>
+      <li><strong>Account information:</strong> your name, email address, account creation timestamp, and a salted <code>scrypt</code> password hash (plaintext passwords are never stored). If you choose optional Sign in with Google (when enabled), KRICHVORA stores your Google account identifier (<code>sub</code>), email address, display name, and sign-in timestamps in <code>oauth_accounts</code> (no Google password or extra scopes).</li>
       <li><strong>Session tokens:</strong> random sign-in tokens stored server-side with a 7-day expiration. Signing out deletes the session token from the server immediately.</li>
       <li><strong>Workspace &amp; team records:</strong> workspace names and types, member names, member email addresses, roles, and active/disabled tool settings.</li>
       <li><strong>Content you submit:</strong> task objectives, chosen output formats, generated results, approval notes, custom agent names/instructions, uploaded or pasted knowledge documents (plus indexed text chunks), saved workspace preference notes, and estimated token/cost figures.</li>
@@ -325,7 +325,7 @@ def render_privacy_page() -> str:
     <h2>2. Browser Storage &amp; Cookies</h2>
     <ul>
       <li><strong>Local storage:</strong> KRICHVORA stores only two functional keys in your browser: <code>kv_token</code> (your active session token) and <code>kv_ws</code> (your last selected workspace ID). Signing out removes both keys.</li>
-      <li><strong>Cookies &amp; ads:</strong> KRICHVORA currently sets <strong>no application cookies</strong>, runs <strong>no analytics scripts</strong>, and displays <strong>no advertisements</strong>.</li>
+      <li><strong>Cookies &amp; ads:</strong> KRICHVORA runs <strong>no analytics scripts</strong> and displays <strong>no advertisements</strong>. For standard email/password sign-in, no cookies are set. If optional Sign in with Google is enabled and used, short-lived, single-use <code>HttpOnly</code>, <code>SameSite=Lax</code> cookies (<code>kv_oauth_state</code>, <code>kv_oauth_handoff</code>, and <code>kv_google_link</code>) are used strictly to protect the sign-in and account-linking flow (60 seconds to 10 minutes) and cleared immediately after use.</li>
     </ul>
 
     <h2>3. Third Parties That May Receive Data</h2>
@@ -336,6 +336,11 @@ def render_privacy_page() -> str:
           <tr><th>Third party</th><th>When it is contacted</th><th>What data is sent</th></tr>
         </thead>
         <tbody>
+          <tr>
+            <td><strong>Google OAuth / Sign-In</strong><br />(<code>accounts.google.com</code>, <code>oauth2.googleapis.com</code>)</td>
+            <td>Only if configured by the operator and you click <em>Continue with Google</em></td>
+            <td>Standard OAuth 2.0 authorization code exchange using only <code>openid</code>, <code>email</code>, and <code>profile</code> scopes to verify your identity (<code>sub</code>, verified email, and display name). {_review_badge("Confirm enabled/disabled")}</td>
+          </tr>
           <tr>
             <td><strong>Google Fonts</strong><br />(<code>fonts.googleapis.com</code>, <code>fonts.gstatic.com</code>)</td>
             <td>When loading the web app interface in your browser</td>
