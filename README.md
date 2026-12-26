@@ -1,223 +1,161 @@
-# LangGraph 101
+# KRICHVORA — AI Workforce Platform
 
-Welcome to LangGraph 101! 
+KRICHVORA is a multi-workspace AI workforce web application built on **Starlette**, **SQLite**, and **LangGraph**. Describe a goal in plain English, let specialized AI agents pull approved workspace context and free public sources, pause sensitive steps for human approval, and export finished results as Markdown, plain text, or JSON.
 
-## Introduction
-This repository contains hands-on tutorials for learning LangChain, LangGraph, and Deep Agents, organized into two learning tracks:
+- **Free-first AI routing:** Google Gemini free tier, Groq free tier, OpenRouter `:free` models, or local Ollama (optional OpenAI/Anthropic keys also supported).
+- **Zero-key public retrieval:** DuckDuckGo + Wikipedia web search, arXiv, OpenAlex, Europe PMC, Hacker News, RSS/Atom feeds (SSRF-guarded), World Bank Open Data, and SEC EDGAR.
+- **No ads, no tracking scripts:** The app stores only functional session/workspace keys in `localStorage` (`kv_token`, `kv_ws`).
 
-- **101**: Fundamentals of building agents with LangChain and LangGraph
-- **201**: Advanced patterns including multi-agent systems, deep agents, and production workflows
+---
 
-To understand how these frameworks relate to each other, see [LangChain vs LangGraph vs Deep Agents](https://docs.langchain.com/oss/python/concepts/products).
+## Features
 
-This is a condensed version of LangChain Academy, intended to be run in a session with a LangChain engineer. If you're interested in going into more depth, or working through tutorials on your own, check out [LangChain Academy](https://academy.langchain.com/courses/intro-to-langgraph)! LangChain Academy has helpful pre-recorded videos from our LangChain engineers.
+| Area | Route / View | What It Provides |
+|---|---|---|
+| **Access & Workspaces** | Sign in / Register gate | Authentication required by default (`401` without valid Bearer token), `scrypt` password hashing, failed-login rate limiting (`429` + `Retry-After`), server-side logout revocation, private Personal & Business workspaces |
+| **Overview** | `#overview` | Runtime status, workspace KPIs, quick mission launch, and clickable tool directory |
+| **Mission Engine** | `#missions` | 9-stage SSE pipeline (*Input → Intent → Plan → Agent/Model → Execution → Verification → Human Approval → Delivery → Record*), Approve / Edit & Approve / Reject gates with SHA-256 payload integrity check, cancel, history, and `.md` / `.txt` / `.json` export |
+| **Workforce Studio** | `#studio` | Live streaming interface for 6 LangGraph workflows: *Customer Ops*, *Research & Synthesis*, *Strategy & Content*, *Executive Inbox* (drafts only — no automatic email sending), *Verified Q&A*, and *General Assistant*, with workspace-scoped threads and HITL resume |
+| **Agents & Registry** | `#agents` | 6 ready-made agents, 10 registered execution graphs from `langgraph.json`, and a Custom Agent Builder (`private` or `workspace` visibility) |
+| **Knowledge & Search** | `#knowledge` | Workspace-isolated document upload/paste/search, starter knowledge packs, free web search, arXiv/OpenAlex paper search, and live public feeds |
+| **Memory** | `#memory` | Workspace-isolated persistent memory snapshots (inbox notes, customer profiles, strategy context) with raw JSON toggle |
+| **Market Validation** | `#validation` | Customer discovery workbench: interview log (consent-tracked, honest `0 / 20` start), H1–H5 hypotheses, weighted opportunity scoring, pilot tracker, checklist, and report export |
+| **Control Center** | `#control` | Usage KPIs, revocable tool integrations (revoked tools return `403`), model & oversight policy, RBAC team roles (`owner`, `admin`, `manager`, `member`, `reviewer`), audit log, and evaluation suite |
+| **Brand System & Guide** | `#brand` / `? Guide` | SVG logo marks and wordmark (`/brand/*`), plus a right-side Tool Guide drawer closed by default |
+| **Public Pages (No Login)** | `/about`, `/privacy`, `/terms`, `/contact` | Ad-free informational and legal pages linked in the footer. Drafts mark items needing owner confirmation with `Needs review`. |
 
-## What's Inside
+---
 
-### 101 - Fundamentals (`notebooks/101/`)
-- **101_langchain_langgraph.ipynb**: Build your first agent with models, tools, memory, and streaming
-- **102_middleware.ipynb**: Middleware, human-in-the-loop patterns, and guardrails
+## Project Layout
 
-### 201 - Production Patterns (`notebooks/201/`)
-- **email_agent.ipynb**: Build a stateful email triage and response agent
-- **multi_agent.ipynb**: Multi-agent systems with supervisors and specialized sub-agents
-- **research_agent.ipynb**: Deep research agent with parallel sub-researchers
-- **deepagents.ipynb**: Build a research agent from scratch with DeepAgents -- covers AGENTS.md, skills, backends, long-term memory, HITL, and more
-
-### Agents (`agents/`)
-Standalone agent implementations that run in LangGraph Studio via `langgraph dev`:
-- **`agents/101/`** - Simple weather agent from the 101 notebook
-- **`agents/email_agent/`** - Email triage agent
-- **`agents/music_store/`** - Multi-agent music store (supervisor + subagents)
-- **`agents/researcher/`** - Deep research agent with parallel sub-researchers
-- **`agents/deep_agent/`** - DeepAgents research agent with AGENTS.md, skills (LinkedIn post, Twitter/X post), long-term memory, and HITL
-
-All notebooks use the latest **LangChain**, **LangGraph**, and **DeepAgents** primitives, including `create_agent()`, `create_deep_agent()`, middleware, and interrupt patterns.
-
-## Project Structure
-
-```
-langgraph-101/
-├── notebooks/
-│   ├── 101/                          # Fundamentals
-│   │   ├── 101_langchain_langgraph.ipynb
-│   │   └── 102_middleware.ipynb
-│   └── 201/                          # Production Patterns
-│       └── deep_agents.ipynb
-│       ├── email_agent.ipynb
-│       ├── multi_agent.ipynb
-│       ├── research_agent.ipynb
-
-├── agents/                           # Standalone agents for LangGraph Studio
-│   ├── 101/agent.py
-│   ├── email_agent/graph.py
-│   ├── music_store/                  # Multi-agent supervisor + subagents
-│   ├── researcher/                   # Deep research agent
-│   └── deep_agent/                   # DeepAgents research agent
-│       ├── agent.py                  # Agent definition
-│       ├── AGENTS.md                 # Agent identity & instructions
-│       └── skills/                   # On-demand capabilities
-│           ├── linkedin-post/SKILL.md
-│           └── twitter-post/SKILL.md
-├── utils/
-│   ├── models.py                     # Centralized model configuration
-│   └── utils.py                      # Shared utilities
-├── langgraph.json                    # Agent registry for langgraph dev
-└── .env                              # API keys (not committed)
+```text
+app.py                  # Starlette server, routes, security headers, failed-login rate limiter
+app_ui.py               # Single-sidebar multi-view web console (HTML/CSS/JS)
+public_pages.py         # Unauthenticated /about, /privacy, /terms, /contact pages
+platform_db.py          # SQLite persistence, scrypt auth, sessions, workspaces, audit logs
+rbac.py                 # Least-privilege role & permission matrix
+mission_engine.py       # 9-stage Mission Engine SSE, verification, approvals, exports
+runtime.py              # Workspace-scoped LangGraph checkpointers, stores & SSE streaming
+validation_db.py        # Market Validation Workbench persistence
+knowledge.py            # Chunking & keyword retrieval helpers
+knowledge_loader.py     # Starter knowledge pack loader
+agents/                 # LangGraph workflows & sub-agents
+utils/                  # Free-first model router, DuckDuckGo/Wiki search, SSRF-guarded live feeds
+brand/                  # KRICHVORA SVG marks, wordmark & design tokens
+scripts/                # Test suites, evals & dataset loader
+Dockerfile              # Non-root Python 3.13 container with HEALTHCHECK
+render.yaml             # Render Web Service deployment config
 ```
 
-## Context
+---
 
-At LangChain, we aim to make it easy to build LLM applications. One type of LLM application you can build is an agent. There's a lot of excitement around building agents because they can automate a wide range of tasks that were previously impossible. 
+## Local Setup
 
-In practice though, it is incredibly difficult to build systems that reliably execute on these tasks. As we've worked with our users to put agents into production, we've learned that more control is often necessary. You might need an agent to always call a specific tool first or use different prompts based on its state.
+### Prerequisites
+- Python `3.13` (recommended) or `3.11+`
+- [`uv`](https://docs.astral.sh/uv/) (recommended) or `pip`
+- At least one free AI provider key (or local [Ollama](https://ollama.com/)) to run live AI tasks
 
-To tackle this problem, we've built [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) — a framework for building agent and multi-agent applications. Separate from the LangChain package, LangGraph's core design philosophy is to help developers add better precision and control into agent workflows, suitable for the complexity of real-world systems.
-
-For complex, multi-step tasks that require planning, filesystem access, and delegation, we've built [Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview) — an agent harness on top of LangGraph that provides built-in tools, context management, and skills out of the box.
-
-## Pre-work
-
-### Clone the LangGraph 101 repo
-```
-git clone https://github.com/langchain-ai/langgraph-101.git
-```
-
-
-### Create an environment 
-Ensure you have a recent version of pip and python installed
-```
-$ cd langgraph-101
-# Copy the .env.example file to .env
-cp .env.example .env
-```
-If you run into issues with setting up the python environment or acquiring the necessary API keys due to any restrictions (ex. corporate policy), contact your LangChain representative and we'll find a work-around!
-
-### Package Installation
-Ensure you have a recent version of pip and python installed
-```
-# Install uv if you haven't already
-pip install uv
-
-# Install the package, allowing for pre-release 
-uv sync
-
-# Activate the virtual environment
-source .venv/bin/activate
+### 1. Install Dependencies
+```bash
+git clone https://github.com/chirag-83-snpsu/krich-maoc-.git
+cd krich-maoc-
+uv sync --frozen --no-dev
 ```
 
-### Running Agents Locally
+*(Alternatively, activate a virtual environment and install from `requirements.txt`.)*
 
-You can run the agents in this repository locally using `langgraph dev`. This gives you:
-- A local API server for your agents
-- LangGraph Studio UI for testing and debugging
-- Hot-reloading during development
+### 2. Configure Environment Variables
+Copy `.env.example` to `.env` and fill in the values you need (**never commit `.env`**):
 
 ```bash
-# From the root directory, start the LangGraph development server
-langgraph dev
-
-# This will start a local server and provide:
-# - API endpoint for your agents (typically http://localhost:2024)
-# - LangGraph Studio UI link
+cp .env.example .env
 ```
 
-The `langgraph.json` configuration file defines which agents are available. You can interact with agents via the API or through LangGraph Studio's visual interface.
+Key environment variables:
 
-For more details, see the [LangGraph CLI documentation](https://docs.langchain.com/langsmith/cli#langgraph-cli).
+| Variable | Default | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | unset | Google Gemini free tier (recommended default) |
+| `GROQ_API_KEY` | unset | Groq free tier fallback |
+| `OPENROUTER_API_KEY` | unset | OpenRouter `:free` models fallback |
+| `OLLAMA_ENABLED` / `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | `false` / `http://localhost:11434` / `llama3.2` | Local offline model option |
+| `TAVILY_API_KEY` | unset | Optional search backend; falls back to free DuckDuckGo + Wikipedia |
+| `KRICHVORA_AUTH_REQUIRED` | `true` | Require Bearer auth on protected routes (`false` only for isolated single-user dev) |
+| `KRICHVORA_OPERATOR_PASSWORD` | random | Optional initial password for `operator@krichvora.local` on fresh DB seed (leave unset to generate a random password). Legacy default password is auto-rotated and its sessions deleted on startup. |
+| `KRICHVORA_LOGIN_MAX_ATTEMPTS` | `5` | Max failed login attempts per `(IP, email)` within the window (IP-wide cap is `3×`) |
+| `KRICHVORA_LOGIN_WINDOW_SECONDS` | `300` | Sliding window duration in seconds for failed-login rate limiting |
+| `KRICHVORA_DB_PATH` | `data/krichvora.db` | SQLite database file path |
+| `HOST` / `PORT` | `0.0.0.0` / `8000` | Bind address and port |
+| `LANGSMITH_TRACING` | `false` | Optional LangSmith tracing (disabled by default) |
 
-### Model Configuration
+### 3. Run Locally
+```bash
+uv run python app.py
+```
 
-This repository uses a **centralized utils module** (`utils/`) to avoid code duplication. All model configurations and shared utilities are defined here:
-- **`utils/models.py`** - LLM model initialization (OpenAI, Anthropic, Azure, Bedrock, Vertex AI)
-- **`utils/utils.py`** - Shared utility functions (`show_graph`, `get_engine_for_chinook_db`)
+Open `http://127.0.0.1:8000`. Register an account to get your own private workspace.
 
-**Default**: OpenAI with `o3-mini` model. To switch providers, edit `utils/models.py` following the instructions below.
+You can also run the standalone LangGraph Studio server:
+```bash
+langgraph dev
+```
 
-**Note**: Notebooks automatically add the project root to Python's path, so they can import from `utils` regardless of which subdirectory they're in.
+---
 
-### Azure OpenAI Instructions
+## Security Highlights
+- Authentication is **required by default** (`KRICHVORA_AUTH_REQUIRED=true`).
+- Passwords use salted `scrypt`; logout immediately deletes the server-side session token.
+- Startup automatically rotates the retired legacy default password on `operator@krichvora.local` and deletes its sessions.
+- Failed logins are rate-limited (`429 Too Many Requests` + `Retry-After` header) using the socket peer IP.
+- All tenant queries, LangGraph checkpointers/stores/threads, and memories are scoped by `workspace_id`; spoofed `X-Workspace-Id` headers return `403`.
+- Mission approvals bind decisions to a SHA-256 hash of the paused output and triggers.
+- Live RSS/feed fetching validates IPv4/IPv6 addresses and every redirect hop against SSRF targets.
+- Baseline HTTP security headers (`X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`) are applied to all responses.
+- Before public launch, review the items marked `Needs review` on `/privacy`, `/terms`, and `/contact` (operator legal entity, real contact emails, jurisdiction, retention schedule, and active AI provider tier).
 
-If you are using Azure OpenAI instead of OpenAI, follow these steps:
+---
 
-1. **Set environment variables** in your `.env` file:
-   ```
-   AZURE_OPENAI_API_KEY=your_api_key
-   AZURE_OPENAI_ENDPOINT=your_endpoint
-   AZURE_OPENAI_API_VERSION=2024-03-01-preview
-   ```
+## Running Tests
 
-2. **Update `utils/models.py`**:
-   - Comment out the "Default Models" section (lines 20-28)
-   - Uncomment the "AZURE OpenAI Version" section (lines 31-57)
-   - Configure the `azure_deployment` name to match your deployment
+All automated suites run against isolated temporary SQLite databases (leaving `data/krichvora.db` untouched):
 
-3. **Done!** All agents and notebooks will automatically use the Azure model
+```bash
+uv run python scripts/test_phase4.py
+uv run python scripts/test_phase2.py
+uv run python scripts/test_core_flows.py
+```
 
-### AWS Bedrock Instructions
+Pass `--live` to `scripts/test_phase2.py` to also exercise live external arXiv/OpenAlex and Gemini calls.
 
-If you are using AWS Bedrock instead of OpenAI, follow these steps:
+---
 
-1. **Set environment variables** in your `.env` file:
-   ```
-   AWS_ACCESS_KEY_ID=your_access_key
-   AWS_SECRET_ACCESS_KEY=your_secret_key
-   AWS_REGION_NAME=us-east-1
-   AWS_MODEL_ARN=your_model_arn
-   ```
+## Deployment
 
-2. **Update `utils/models.py`**:
-   - Comment out the "Default Models" section (lines 20-28)
-   - Uncomment the "Bedrock Version" section (lines 60-78)
-   - Configure the model settings as needed
+### Docker
+The included [Dockerfile](Dockerfile) builds a non-root (`appuser`) Python 3.13 image with a `/api/health` healthcheck:
 
-3. **Done!** All agents and notebooks will automatically use the Bedrock model
+```bash
+docker build -t krichvora .
+docker run -p 8000:8000 \
+  -e GEMINI_API_KEY="<your-key>" \
+  -e KRICHVORA_AUTH_REQUIRED="true" \
+  -v krichvora-data:/app/data \
+  krichvora
+```
 
-### Google Vertex AI Instructions
+Mount a persistent volume at `/app/data` (or point `KRICHVORA_DB_PATH` to persistent storage) so accounts, documents, and history survive container restarts.
 
-If you are using Google Vertex AI instead of OpenAI, follow these steps:
+### Render
+[render.yaml](render.yaml) is preconfigured for Render Docker web services:
+1. Connect your GitHub repository in Render and create a Blueprint or Web Service.
+2. Set `GEMINI_API_KEY` (and any optional provider keys) in Render's Environment dashboard — do not commit keys to Git.
+3. Keep `KRICHVORA_AUTH_REQUIRED="true"` and attach persistent disk storage for SQLite if you need data retained across redeploys.
+4. Health check path is `/api/health`.
 
-1. **Set up Google Cloud credentials**
-   - Create a service account in your Google Cloud project with Vertex AI permissions
-   - Download the service account JSON key file
-   - Save it as `vertexCred.json` in the project root directory
+---
 
-2. **Configure environment variables** in your `.env` file:
-   ```
-   GOOGLE_APPLICATION_CREDENTIALS=./vertexCred.json
-   ```
-
-3. **Update `utils/models.py`**:
-   - Comment out the "Default Models" section (lines 20-28)
-   - Uncomment the "Google Vertex AI version" section (lines 81-100)
-   - The setup automatically handles credential paths using `Path(__file__)`
-
-4. **Done!** All agents and notebooks will automatically use the Vertex AI model
-
-**Note:** Make sure `vertexCred.json` is added to your `.gitignore` to avoid committing credentials.
-
-## Getting Started
-
-### Recommended Learning Path
-
-1. **Start with 101** - `notebooks/101/`
-   - Begin with `101_langchain_langgraph.ipynb` to learn LangChain + LangGraph fundamentals
-   - Continue with `102_middleware.ipynb` for middleware and human-in-the-loop patterns
-
-2. **Progress to 201** - `notebooks/201/`
-   - Explore `email_agent.ipynb` for a complete stateful agent example
-   - Build multi-agent systems with `multi_agent.ipynb`
-   - Learn Deep Agents with `deepagents.ipynb` -- progressively build a research agent with AGENTS.md, skills, backends, memory, and HITL
-
-3. **Run Agents in Studio**
-   - Use `langgraph dev` to launch all agents in LangGraph Studio
-   - Try the Deep Agent (`agents/deep_agent/`) -- ask it to research a topic and write a LinkedIn post
-
-### Resources
-
-- **[LangChain Documentation](https://docs.langchain.com/oss/python/langchain/overview)** - Complete LangChain reference
-- **[LangGraph Documentation](https://docs.langchain.com/oss/python/langgraph/overview)** - LangGraph guides and API reference
-- **[Deep Agents Documentation](https://docs.langchain.com/oss/python/deepagents/)** - Deep Agents harness reference
-- **[LangChain vs LangGraph vs Deep Agents](https://docs.langchain.com/oss/python/concepts/products)** - How the frameworks relate
-- **[LangChain Academy](https://academy.langchain.com/)** - Free courses with video tutorials
-- **[LangSmith](https://smith.langchain.com)** - Debugging and monitoring for LLM applications
+## Notes & Provenance
+- Originally scaffolded from [`langchain-ai/langgraph-101`](https://github.com/langchain-ai/langgraph-101) (notebooks remain under `notebooks/`).
+- No external emails are sent automatically by any workflow.
+- **Note on planned features:** Google OAuth, Scam Shield, CRM, and Chief of Staff are not implemented in this branch.
