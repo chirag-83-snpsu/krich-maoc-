@@ -8,7 +8,7 @@
 
 ## 1. Logo System & Rules
 
-Master assets live in [`brand/`](file:///c:/Users/CHIRAG/Desktop/chirag%20maoc/langgraph-101/brand) and are served live by `app.py` at `/brand/<file>`:
+Master assets live in [`brand/`](.) and are served live by `app.py` at `/brand/<file>`:
 
 | Asset | Use Case |
 |---|---|

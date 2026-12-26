@@ -109,7 +109,7 @@ def _duckduckgo_instant(query: str, max_results: int) -> list[dict]:
     resp = requests.get(
         "https://api.duckduckgo.com/",
         params={"q": query, "format": "json", "no_html": 1, "skip_disambig": 1},
-        headers={"User-Agent": "langgraph-101-free-agent/1.0"},
+        headers={"User-Agent": "krichvora-agent/1.0"},
         timeout=8,
     )
     if not resp.ok:
@@ -150,7 +150,7 @@ def _wikipedia_search(query: str, max_results: int) -> list[dict]:
             "srlimit": max_results,
             "format": "json",
         },
-        headers={"User-Agent": "langgraph-101-free-agent/1.0"},
+        headers={"User-Agent": "krichvora-agent/1.0"},
         timeout=8,
     )
     if not resp.ok:
