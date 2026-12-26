@@ -389,6 +389,17 @@ async def api_members_add(request: Request) -> JSONResponse:
             ctx["role"],
         )
         return JSONResponse(m, status_code=201)
+    except PermissionError as exc:
+        log_audit(
+            ctx["workspace_id"],
+            ctx["user"]["email"],
+            ctx["role"],
+            "access.denied",
+            "member",
+            str(data.get("email", "")).strip().lower(),
+            {"error": str(exc)},
+        )
+        return JSONResponse({"error": str(exc)}, status_code=403)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
 
@@ -408,8 +419,20 @@ async def api_member_role(request: Request) -> JSONResponse:
             ctx["role"],
         )
         return JSONResponse(m)
+    except PermissionError as exc:
+        log_audit(
+            ctx["workspace_id"],
+            ctx["user"]["email"],
+            ctx["role"],
+            "access.denied",
+            "member",
+            request.path_params["member_id"],
+            {"error": str(exc)},
+        )
+        return JSONResponse({"error": str(exc)}, status_code=403)
     except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
+        status = 404 if "not found" in str(exc).lower() else 400
+        return JSONResponse({"error": str(exc)}, status_code=status)
 
 
 async def api_member_delete(request: Request) -> JSONResponse:
@@ -420,8 +443,20 @@ async def api_member_delete(request: Request) -> JSONResponse:
     try:
         remove_member(ctx["workspace_id"], request.path_params["member_id"], ctx["user"]["email"], ctx["role"])
         return JSONResponse({"ok": True})
+    except PermissionError as exc:
+        log_audit(
+            ctx["workspace_id"],
+            ctx["user"]["email"],
+            ctx["role"],
+            "access.denied",
+            "member",
+            request.path_params["member_id"],
+            {"error": str(exc)},
+        )
+        return JSONResponse({"error": str(exc)}, status_code=403)
     except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=404)
+        status = 404 if "not found" in str(exc).lower() else 400
+        return JSONResponse({"error": str(exc)}, status_code=status)
 
 
 # ---------------------------------------------------------------------------
@@ -437,7 +472,7 @@ async def api_agents_list(request: Request) -> JSONResponse:
         {
             "workspace_id": ctx["workspace_id"],
             "builtin": READY_MADE_AGENTS,
-            "custom": list_custom_agents(ctx["workspace_id"]),
+            "custom": list_custom_agents(ctx["workspace_id"], actor_email=ctx["user"]["email"]),
         }
     )
 
