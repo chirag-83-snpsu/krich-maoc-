@@ -797,16 +797,38 @@ def list_members(workspace_id: str) -> list[dict[str, Any]]:
         return [dict(r) for r in rows]
 
 
+def _count_workspace_owners(conn: sqlite3.Connection, workspace_id: str) -> int:
+    return int(
+        conn.execute(
+            "SELECT COUNT(*) FROM members WHERE workspace_id = ? AND LOWER(role) = 'owner'",
+            (workspace_id,),
+        ).fetchone()[0]
+    )
+
+
 def add_member(workspace_id: str, name: str, email: str, role: str, actor: str, actor_role: str) -> dict[str, Any]:
     role_norm = role.lower().strip()
+    actor_role_norm = (actor_role or "").lower().strip()
     if not is_valid_role(role_norm):
         raise ValueError(f"Invalid role: {role}")
     email_norm = email.strip().lower()
     if "@" not in email_norm:
         raise ValueError("Valid email address is required.")
+    if role_norm == "owner" and actor_role_norm != "owner":
+        raise PermissionError("Only a workspace owner can assign the owner role.")
     mid = f"mem-{uuid.uuid4().hex[:10]}"
     now = _now()
     with get_conn() as conn:
+        existing = conn.execute(
+            "SELECT id, role FROM members WHERE workspace_id = ? AND LOWER(email) = ?",
+            (workspace_id, email_norm),
+        ).fetchone()
+        if existing:
+            existing_role = (existing["role"] or "").lower().strip()
+            if existing_role == "owner" and actor_role_norm != "owner":
+                raise PermissionError("Only a workspace owner can modify an owner account.")
+            if existing_role == "owner" and role_norm != "owner" and _count_workspace_owners(conn, workspace_id) <= 1:
+                raise ValueError("Cannot demote the last workspace owner.")
         conn.execute(
             """INSERT INTO members (id, workspace_id, user_id, name, email, role, status, created_at)
                VALUES (?,?,?,?,?,?,?,?)
@@ -820,47 +842,89 @@ def add_member(workspace_id: str, name: str, email: str, role: str, actor: str, 
 
 def update_member_role(workspace_id: str, member_id: str, new_role: str, actor: str, actor_role: str) -> dict[str, Any]:
     role_norm = new_role.lower().strip()
+    actor_role_norm = (actor_role or "").lower().strip()
     if not is_valid_role(role_norm):
         raise ValueError(f"Invalid role: {new_role}")
+    if role_norm == "owner" and actor_role_norm != "owner":
+        raise PermissionError("Only a workspace owner can assign the owner role.")
     with get_conn() as conn:
-        cur = conn.execute(
+        target = conn.execute(
+            "SELECT id, email, role FROM members WHERE id = ? AND workspace_id = ?",
+            (member_id, workspace_id),
+        ).fetchone()
+        if not target:
+            raise ValueError("Member not found in this workspace.")
+        target_role = (target["role"] or "").lower().strip()
+        if target_role == "owner" and actor_role_norm != "owner":
+            raise PermissionError("Only a workspace owner can modify an owner account.")
+        if target_role == "owner" and role_norm != "owner" and _count_workspace_owners(conn, workspace_id) <= 1:
+            raise ValueError("Cannot demote the last workspace owner.")
+        conn.execute(
             "UPDATE members SET role = ? WHERE id = ? AND workspace_id = ?",
             (role_norm, member_id, workspace_id),
         )
-        if cur.rowcount == 0:
-            raise ValueError("Member not found in this workspace.")
         log_audit_conn(conn, workspace_id, actor, actor_role, "member.role_updated", "member", member_id, {"role": role_norm})
         row = conn.execute("SELECT id, workspace_id, name, email, role, status, created_at FROM members WHERE id = ?", (member_id,)).fetchone()
         return dict(row)
 
 
 def remove_member(workspace_id: str, member_id: str, actor: str, actor_role: str) -> None:
+    actor_role_norm = (actor_role or "").lower().strip()
     with get_conn() as conn:
-        cur = conn.execute("DELETE FROM members WHERE id = ? AND workspace_id = ?", (member_id, workspace_id))
-        if cur.rowcount == 0:
+        target = conn.execute(
+            "SELECT id, email, role FROM members WHERE id = ? AND workspace_id = ?",
+            (member_id, workspace_id),
+        ).fetchone()
+        if not target:
             raise ValueError("Member not found in this workspace.")
-        log_audit_conn(conn, workspace_id, actor, actor_role, "member.removed", "member", member_id, {})
+        target_role = (target["role"] or "").lower().strip()
+        if target_role == "owner" and actor_role_norm != "owner":
+            raise PermissionError("Only a workspace owner can remove an owner account.")
+        if target_role == "owner" and _count_workspace_owners(conn, workspace_id) <= 1:
+            raise ValueError("Cannot remove the last workspace owner.")
+        conn.execute("DELETE FROM members WHERE id = ? AND workspace_id = ?", (member_id, workspace_id))
+        log_audit_conn(conn, workspace_id, actor, actor_role, "member.removed", "member", member_id, {"email": target["email"], "role": target_role})
 
 
 # ---------------------------------------------------------------------------
 # Custom Agents (FR-07, FR-08, FR-18)
 # ---------------------------------------------------------------------------
 
-def list_custom_agents(workspace_id: str) -> list[dict[str, Any]]:
+def list_custom_agents(workspace_id: str, actor_email: str | None = None) -> list[dict[str, Any]]:
+    email_norm = (actor_email or "").strip().lower()
     with get_conn() as conn:
-        rows = conn.execute(
-            "SELECT * FROM custom_agents WHERE workspace_id = ? ORDER BY updated_at DESC",
-            (workspace_id,),
-        ).fetchall()
+        if email_norm:
+            rows = conn.execute(
+                """SELECT * FROM custom_agents
+                   WHERE workspace_id = ? AND (visibility = 'workspace' OR LOWER(created_by) = ?)
+                   ORDER BY updated_at DESC""",
+                (workspace_id, email_norm),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """SELECT * FROM custom_agents
+                   WHERE workspace_id = ? AND visibility = 'workspace'
+                   ORDER BY updated_at DESC""",
+                (workspace_id,),
+            ).fetchall()
         return [_row_to_agent(r) for r in rows]
 
 
-def get_custom_agent(workspace_id: str, agent_id: str) -> dict[str, Any] | None:
+def get_custom_agent(workspace_id: str, agent_id: str, actor_email: str | None = None) -> dict[str, Any] | None:
+    email_norm = (actor_email or "").strip().lower()
     with get_conn() as conn:
-        r = conn.execute(
-            "SELECT * FROM custom_agents WHERE id = ? AND workspace_id = ?",
-            (agent_id, workspace_id),
-        ).fetchone()
+        if email_norm:
+            r = conn.execute(
+                """SELECT * FROM custom_agents
+                   WHERE id = ? AND workspace_id = ? AND (visibility = 'workspace' OR LOWER(created_by) = ?)""",
+                (agent_id, workspace_id, email_norm),
+            ).fetchone()
+        else:
+            r = conn.execute(
+                """SELECT * FROM custom_agents
+                   WHERE id = ? AND workspace_id = ? AND visibility = 'workspace'""",
+                (agent_id, workspace_id),
+            ).fetchone()
         return _row_to_agent(r) if r else None
 
 
@@ -915,14 +979,21 @@ def create_custom_agent(workspace_id: str, payload: dict[str, Any], actor: str, 
             ),
         )
         log_audit_conn(conn, workspace_id, actor, role, "agent.created", "agent", aid, {"name": name, "visibility": visibility}, now)
-    return get_custom_agent(workspace_id, aid) or {}
+    return get_custom_agent(workspace_id, aid, actor_email=actor) or {}
 
 
 def delete_custom_agent(workspace_id: str, agent_id: str, actor: str, role: str) -> None:
+    actor_norm = (actor or "").strip().lower()
     with get_conn() as conn:
-        cur = conn.execute("DELETE FROM custom_agents WHERE id = ? AND workspace_id = ?", (agent_id, workspace_id))
-        if cur.rowcount == 0:
+        target = conn.execute(
+            "SELECT id, visibility, created_by FROM custom_agents WHERE id = ? AND workspace_id = ?",
+            (agent_id, workspace_id),
+        ).fetchone()
+        if not target:
             raise ValueError("Agent not found in this workspace.")
+        if target["visibility"] == "private" and (target["created_by"] or "").strip().lower() != actor_norm:
+            raise ValueError("Agent not found in this workspace.")
+        conn.execute("DELETE FROM custom_agents WHERE id = ? AND workspace_id = ?", (agent_id, workspace_id))
         log_audit_conn(conn, workspace_id, actor, role, "agent.deleted", "agent", agent_id, {})
 
 

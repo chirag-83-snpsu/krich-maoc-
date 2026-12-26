@@ -86,10 +86,10 @@ def _detect_risk(objective: str, explicit_approval: bool, policy_requires: bool)
     return {"sensitive": sensitive, "triggers": sorted(set(h.lower() for h in hits)), "needs_approval": needs_approval, "reason": reason}
 
 
-def _select_agent(workspace_id: str, agent_ref: str, objective: str) -> dict[str, Any]:
+def _select_agent(workspace_id: str, agent_ref: str, objective: str, actor_email: str | None = None) -> dict[str, Any]:
     """Resolve either a custom workspace agent, a ready-made agent, or auto-pick."""
     if agent_ref and agent_ref != "auto":
-        custom = get_custom_agent(workspace_id, agent_ref)
+        custom = get_custom_agent(workspace_id, agent_ref, actor_email=actor_email)
         if custom:
             return {**custom, "selection_reason": "Selected custom workspace agent"}
         for b in READY_MADE_AGENTS:
@@ -302,7 +302,7 @@ async def stream_mission(
     yield _sse("step", add_step(3, "Planning", "done", "\n".join(f"{i+1}. {p}" for i, p in enumerate(plan))))
 
     # Stage 4: Agent & Model Selection
-    agent = _select_agent(workspace_id, agent_ref, clean_obj)
+    agent = _select_agent(workspace_id, agent_ref, clean_obj, actor_email=actor)
     if agent.get("require_approval") and not risk["needs_approval"]:
         risk["needs_approval"] = True
         risk["reason"] = f"Agent '{agent['name']}' is configured to require human review before delivery."
